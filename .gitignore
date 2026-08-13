@@ -1,0 +1,7 @@
+/target/
+/tmp/
+/.idea/
+/.mvn/
+*.iml
+*.log
+characters.dat

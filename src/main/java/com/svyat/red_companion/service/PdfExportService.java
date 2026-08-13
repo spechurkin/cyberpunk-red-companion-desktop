@@ -1,0 +1,541 @@
+package com.svyat.red_companion.service;
+
+import com.svyat.red_companion.model.*;
+import com.svyat.red_companion.model.CharacterData;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
+import org.apache.pdfbox.pdmodel.interactive.form.PDField;
+import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class PdfExportService {
+    static final String TEMPLATE_RESOURCE = "/com/svyat/red_companion/pdf/Чарник Kr45n1y.pdf";
+    private static final String FONT_RESOURCE = "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf";
+    private static final Pattern HTML_BREAK = Pattern.compile("(?i)<(?:br\\s*/?|/p|/div|/li|/h[1-6])\\s*>");
+    private static final Pattern HTML_TAG = Pattern.compile("(?s)<[^>]*>");
+    private static final Pattern HTML_HIDDEN = Pattern.compile("(?is)<(script|style)(?:\\s[^>]*)?>.*?</\\1\\s*>");
+    private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(x[0-9a-fA-F]+|[0-9]+);");
+    private static final Map<String, PdfSkillFields> SKILL_FIELDS = skillFields();
+    private static final Map<String, String> ROLE_ABILITIES = Map.of(
+            "Рокер", "Харизматическое влияние",
+            "Соло", "Боевое чутьё",
+            "Нетраннер", "Интерфейс",
+            "Техник", "Мастер",
+            "Медтех", "Медицина",
+            "Медиа", "Достоверность",
+            "Правоохранитель", "Поддержка",
+            "Корпорат", "Командная работа",
+            "Кочевник", "Мото",
+            "Фиксер", "Оператор"
+    );
+
+    private static String installUnicodeFont(PDDocument document, PDAcroForm form) throws IOException {
+        try (InputStream input = PDType0Font.class.getResourceAsStream(FONT_RESOURCE)) {
+            if (input == null) {
+                throw new IOException("Не найден встроенный шрифт для заполнения PDF.");
+            }
+            PDType0Font font = PDType0Font.load(document, input, false);
+            PDResources resources = form.getDefaultResources();
+            if (resources == null) {
+                resources = new PDResources();
+                form.setDefaultResources(resources);
+            }
+            COSName fontName = resources.add(font);
+            String appearance = "/" + fontName.getName() + " 0 Tf 0 g";
+            form.setDefaultAppearance(appearance);
+            return appearance;
+        }
+    }
+
+    private static void fillIdentity(PDAcroForm form, String appearance, CharacterData character) throws IOException {
+        fillText(form, appearance, "Имя", character.getName());
+        fillText(form, appearance, "Прозвище", character.getHandle());
+
+        List<RoleEntry> roles = character.getRoles();
+        fillText(form, appearance, "Роль", roles.stream().map(RoleEntry::getRole).toList());
+        fillText(form, appearance, "Ролевой навык", roles.stream()
+                .map(role -> ROLE_ABILITIES.getOrDefault(role.getRole(), role.getRole()))
+                .toList());
+        fillText(form, appearance, "Ранг_ролевой_навык", roles.stream()
+                .map(role -> Integer.toString(role.getRank()))
+                .toList(), "/");
+
+        fillText(form, appearance, "Пункты_здоровья_1", character.getCurrentHp());
+        fillText(form, appearance, "Пункты_здоровья", character.maximumHp());
+        fillText(form, appearance, "Человечность_1", character.getCurrentHumanity());
+        fillText(form, appearance, "Человечность", character.maximumHumanity());
+        fillText(form, appearance, "Тяжёлое_ранение", character.seriouslyWoundedThreshold());
+        fillText(form, appearance, "Спасбросок_от_смерти", character.stat("ТЕЛ"));
+        fillText(form, appearance, "Очки_развития_1", character.getImprovementPoints());
+        fillText(form, appearance, "Деньги", money(character.getCash()));
+        fillText(form, appearance, "Заметки", plainText(character.getNotes()));
+        fillText(form, appearance, "Ролевое_становление", plainText(character.getBiography()));
+    }
+
+    private static void fillStats(PDAcroForm form, String appearance, CharacterData character) throws IOException {
+        fillText(form, appearance, "ИНТ", character.stat("ИНТ"));
+        fillText(form, appearance, "РЕФ", character.stat("РЕА"));
+        fillText(form, appearance, "ЛВК", character.stat("ЛВК"));
+        fillText(form, appearance, "ТЕХ", character.stat("ТЕХ"));
+        fillText(form, appearance, "КРУТ", character.stat("ХАР"));
+        fillText(form, appearance, "ВОЛЯ", character.stat("ВОЛ"));
+        fillText(form, appearance, "УДЧ1", character.stat("УДА"));
+        fillText(form, appearance, "УДЧ", character.stat("УДА"));
+        fillText(form, appearance, "СКО", character.stat("СКО"));
+        fillText(form, appearance, "ТЕЛО", character.stat("ТЕЛ"));
+        fillText(form, appearance, "ЭМП1", Math.min(character.stat("ЭМП"), character.getCurrentHumanity() / 10));
+        fillText(form, appearance, "ЭМП", character.stat("ЭМП"));
+
+        fillText(form, appearance, "ОС_броня_голова", character.getArmorHead());
+        fillText(form, appearance, "ОС_броня_тело", character.getArmorBody());
+        if (character.getArmorHead() > 0) {
+            fillText(form, appearance, "Броня_голова", "Броня головы");
+        }
+        if (character.getArmorBody() > 0) {
+            fillText(form, appearance, "Броня_тело", "Броня тела");
+        }
+    }
+
+    private static void fillSkills(PDAcroForm form, String appearance, CharacterData character) throws IOException {
+        for (SkillDefinition skill : SkillRepository.all()) {
+            PdfSkillFields fields = SKILL_FIELDS.get(skill.id());
+            if (fields == null) {
+                continue;
+            }
+            int level = character.skill(skill.id());
+            fillText(form, appearance, fields.level(), level);
+            fillText(form, appearance, fields.base(), character.stat(skill.stat()) + level);
+        }
+        fillText(form, appearance, "Район_1", "Родной район");
+        fillText(form, appearance, "Дисциплина_1", "Наука");
+        fillText(form, appearance, "Язык_1_1", "Уличный сленг");
+        fillText(form, appearance, "Инструмент_1", "Основной инструмент");
+    }
+
+    private static void fillInventory(PDAcroForm form, String appearance, CharacterData character) throws IOException {
+        List<OwnedItem> ammunition = character.getInventory().stream()
+                .filter(item -> normalized(item.getCategory()).contains("боеприпас"))
+                .toList();
+        List<OwnedItem> equipment = character.getInventory().stream()
+                .filter(item -> !normalized(item.getCategory()).contains("боеприпас"))
+                .toList();
+
+        fillText(form, appearance, "Боеприпасы", ammunition.stream()
+                .map(item -> item.getName() + quantity(item))
+                .toList());
+        for (int index = 0; index < Math.min(18, equipment.size()); index++) {
+            OwnedItem item = equipment.get(index);
+            int row = index + 1;
+            fillText(form, appearance, "Снаряжение_" + row, item.getName());
+            fillText(form, appearance, "Заметки_снаряжение_" + row, inventoryDetails(item));
+        }
+    }
+
+    private static void fillWeapons(PDAcroForm form, String appearance, CharacterData character) throws IOException {
+        List<WeaponEntry> weapons = character.getWeapons();
+        for (int index = 0; index < Math.min(3, weapons.size()); index++) {
+            WeaponEntry weapon = weapons.get(index);
+            int row = index + 1;
+            fillText(form, appearance, "Оружие_" + row, weapon.getName());
+            fillText(form, appearance, "Урон_оружие_" + row, weapon.getDamage());
+            fillText(form, appearance, "Боепр_оружие_" + row, weapon.getMagazine());
+            fillText(form, appearance, "СКОР_оружие_" + row, weapon.getRateOfFire());
+            fillText(form, appearance, "Заметки_оружие_" + row, weapon.getSource());
+        }
+
+        for (int index = 0; index < Math.min(4, weapons.size()); index++) {
+            WeaponEntry weapon = weapons.get(index);
+            int row = index + 1;
+            fillText(form, appearance, "Названия_оружия_" + row, weapon.getName());
+            fillText(form, appearance, "Тип_оружия_" + row, weapon.getSource());
+            fillText(form, appearance, "Навык_оружия_" + row, weapon.getSkill());
+            fillText(form, appearance, "Основа_навыка_оружия_" + row, weaponBase(character, weapon));
+            fillText(form, appearance, "Урон_оружия_" + row, weapon.getDamage());
+            fillText(form, appearance, "Боепр_оружия_" + row, weapon.getMagazine());
+            fillText(form, appearance, "СКОР_оружия_" + row, weapon.getRateOfFire());
+        }
+    }
+
+    private static void fillCyberware(PDAcroForm form, String appearance, CharacterData character) throws IOException {
+        Map<String, Deque<CyberwareSlot>> groups = cyberwareGroups();
+        for (CyberwareEntry item : character.getCyberware()) {
+            String category = item.getCategory();
+            Deque<CyberwareSlot> slots = switch (category) {
+                case "Стилевые импланты" -> groups.get("style");
+                case "Нейроимплант" -> groups.get("neural");
+                case "Система кибераудио" -> groups.get("audio");
+                case "Киберглаз" -> groups.get("eyes");
+                case "Киберрука" -> groups.get("arms");
+                case "Кибернога" -> groups.get("legs");
+                case "Киберрука/Кибернога" -> !groups.get("arms").isEmpty()
+                        ? groups.get("arms") : groups.get("legs");
+                case "Внутренние киберимпланты" -> groups.get("internal");
+                case "Внешние киберимпланты" -> groups.get("external");
+                case "Боргимплант", "Экзоскелет" -> groups.get("borg");
+                default -> groups.get("external");
+            };
+            if (slots == null || slots.isEmpty()) {
+                continue;
+            }
+            CyberwareSlot slot = slots.removeFirst();
+            fillText(form, appearance, slot.nameField(), item.getName());
+            fillText(form, appearance, slot.dataField(), cyberwareDetails(item));
+            if (item.isInstalled() && slot.checkbox() != null) {
+                check(form, slot.checkbox());
+            }
+        }
+    }
+
+    private static void embedAvatar(PDDocument document, PDAcroForm form, byte[] avatar) throws IOException {
+        if (avatar == null || avatar.length == 0) {
+            return;
+        }
+        PDField field = form.getField("Изображение1_af_image");
+        if (field == null || field.getWidgets().isEmpty()) {
+            throw new IOException("В PDF-шаблоне отсутствует поле аватара.");
+        }
+        PDAnnotationWidget widget = field.getWidgets().getFirst();
+        PDPage page = widget.getPage();
+        if (page == null) {
+            page = findWidgetPage(document, widget);
+        }
+        if (page == null) {
+            throw new IOException("В PDF-шаблоне не найдена страница аватара.");
+        }
+
+        PDRectangle rectangle = widget.getRectangle();
+        PDImageXObject image = PDImageXObject.createFromByteArray(document, avatar, "avatar");
+        float scale = Math.min(rectangle.getWidth() / image.getWidth(), rectangle.getHeight() / image.getHeight());
+        float width = image.getWidth() * scale;
+        float height = image.getHeight() * scale;
+        float x = rectangle.getLowerLeftX() + (rectangle.getWidth() - width) / 2;
+        float y = rectangle.getLowerLeftY() + (rectangle.getHeight() - height) / 2;
+
+        widget.setHidden(true);
+        try (PDPageContentStream stream = new PDPageContentStream(
+                document, page, PDPageContentStream.AppendMode.APPEND, true, true
+        )) {
+            stream.saveGraphicsState();
+            stream.addRect(rectangle.getLowerLeftX(), rectangle.getLowerLeftY(),
+                    rectangle.getWidth(), rectangle.getHeight());
+            stream.clip();
+            stream.drawImage(image, x, y, width, height);
+            stream.restoreGraphicsState();
+        }
+    }
+
+    private static PDPage findWidgetPage(PDDocument document, PDAnnotationWidget widget) throws IOException {
+        for (PDPage page : document.getPages()) {
+            if (page.getAnnotations().stream()
+                    .anyMatch(annotation -> annotation.getCOSObject() == widget.getCOSObject())) {
+                return page;
+            }
+        }
+        return null;
+    }
+
+    private static void fillText(PDAcroForm form, String appearance, String name, int value) throws IOException {
+        fillText(form, appearance, name, Integer.toString(value));
+    }
+
+    private static void fillText(PDAcroForm form, String appearance, String name, List<String> values) throws IOException {
+        fillText(form, appearance, name, values, ", ");
+    }
+
+    private static void fillText(
+            PDAcroForm form, String appearance, String name, List<String> values, String separator
+    ) throws IOException {
+        fillText(form, appearance, name, String.join(separator, values));
+    }
+
+    private static void fillText(PDAcroForm form, String appearance, String name, String value) throws IOException {
+        PDField field = form.getField(name);
+        if (!(field instanceof PDTextField textField)) {
+            throw new IOException("В PDF-шаблоне отсутствует текстовое поле «" + name + "».");
+        }
+        textField.setDefaultAppearance(appearance);
+        textField.setValue(pdfText(value));
+    }
+
+    private static void check(PDAcroForm form, String name) throws IOException {
+        PDField field = form.getField(name);
+        if (!(field instanceof PDCheckBox checkBox)) {
+            throw new IOException("В PDF-шаблоне отсутствует флажок «" + name + "».");
+        }
+        checkBox.check();
+    }
+
+    private static String weaponBase(CharacterData character, WeaponEntry weapon) {
+        return SkillRepository.all().stream()
+                .filter(skill -> skill.name().equals(weapon.getSkill()))
+                .findFirst()
+                .map(skill -> Integer.toString(character.stat(skill.stat()) + character.skill(skill.id())))
+                .orElse("");
+    }
+
+    private static String inventoryDetails(OwnedItem item) {
+        var values = new ArrayList<String>();
+        if (item.getQuantity() > 1) values.add("x" + item.getQuantity());
+        if (item.isEquipped()) values.add("экипировано");
+        if (item.getCategory() != null && !item.getCategory().isBlank()) values.add(item.getCategory());
+        if (item.getPrice() > 0) values.add(money(item.getPrice()));
+        if (item.getSource() != null && !item.getSource().isBlank()) values.add(item.getSource());
+        String notes = plainText(item.getNotes());
+        if (!notes.isBlank()) values.add(notes);
+        return String.join(" · ", values);
+    }
+
+    private static String cyberwareDetails(CyberwareEntry item) {
+        var values = new ArrayList<String>();
+        values.add(item.isInstalled() ? "уст." : "не уст.");
+        values.add("ПЧ " + item.getHumanityLoss());
+        if (item.getPrice() > 0) values.add(money(item.getPrice()));
+        if (item.getSource() != null && !item.getSource().isBlank()) values.add(item.getSource());
+        return String.join(" · ", values);
+    }
+
+    private static String quantity(OwnedItem item) {
+        return item.getQuantity() > 1 ? " x" + item.getQuantity() : "";
+    }
+
+    private static String money(int value) {
+        return String.format(Locale.ROOT, "%,d eb", value).replace(',', ' ');
+    }
+
+    private static String normalized(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.forLanguageTag("ru")).strip();
+    }
+
+    static String plainText(String html) {
+        if (html == null || html.isBlank()) {
+            return "";
+        }
+        String text = HTML_HIDDEN.matcher(html).replaceAll("");
+        text = HTML_BREAK.matcher(text).replaceAll("\n");
+        text = HTML_TAG.matcher(text).replaceAll("");
+        text = decodeNumericEntities(text)
+                .replace("&nbsp;", " ")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&");
+        return text.replace('\u00a0', ' ')
+                .replaceAll("[ \\t]+\\n", "\n")
+                .replaceAll("\\n[ \\t]+", "\n")
+                .replaceAll("\\n{3,}", "\n\n")
+                .strip();
+    }
+
+    private static String decodeNumericEntities(String value) {
+        Matcher matcher = NUMERIC_ENTITY.matcher(value);
+        StringBuilder result = new StringBuilder();
+        while (matcher.find()) {
+            String encoded = matcher.group(1);
+            int radix = encoded.startsWith("x") || encoded.startsWith("X") ? 16 : 10;
+            String digits = radix == 16 ? encoded.substring(1) : encoded;
+            try {
+                matcher.appendReplacement(result, Matcher.quoteReplacement(
+                        Character.toString(Integer.parseInt(digits, radix))
+                ));
+            } catch (IllegalArgumentException error) {
+                matcher.appendReplacement(result, Matcher.quoteReplacement(matcher.group()));
+            }
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    private static String pdfText(String value) {
+        return value == null ? "" : value
+                .replace('\u2010', '-')
+                .replace('\u2011', '-')
+                .replace('\u2012', '-')
+                .replace('\u2013', '-')
+                .replace('\u2014', '-')
+                .replace("\r\n", "\n")
+                .replace('\r', '\n');
+    }
+
+    private static Map<String, PdfSkillFields> skillFields() {
+        Map<String, PdfSkillFields> fields = new LinkedHashMap<>();
+        addSkill(fields, "concentration", "Концентрация", "ОСН_Концентрация");
+        addSkill(fields, "conceal", "Скрытие_обнаружение_объекта", "ОСН_Скрытие_обнаружение_объекта");
+        addSkill(fields, "lip_reading", "Чтение_по_губам", "ОСН_Чтение_по_губам");
+        addSkill(fields, "perception", "Восприятие", "ОСН_Восприятие");
+        addSkill(fields, "tracking", "Выслеживание", "ОСН_Выслеживание");
+        addSkill(fields, "athletics", "Атлетика", "ОСН_Акробатика");
+        addSkill(fields, "contortionist", "Акробатика", "ОСН_акробатика");
+        addSkill(fields, "dance", "Танец", "ОСН_Танец");
+        addSkill(fields, "endurance", "Выносливость", "ОСН_Выносливость");
+        addSkill(fields, "resist", "Сопротивление_пыткам_наркотикам", "ОСН_Сопротивление_пыткам_наркотикам");
+        addSkill(fields, "stealth", "Скрытность", "ОСН_Скрытность");
+        addSkill(fields, "drive_land", "Вождение", "ОСН_Вождение");
+        addSkill(fields, "pilot_air", "Пилотирование", "ОСН_Пилотирование");
+        addSkill(fields, "pilot_sea", "Судовождение", "ОСН_Судовождение");
+        addSkill(fields, "riding", "Верховая_езда", "ОСН_Верховая_езда");
+        addSkill(fields, "accounting", "Бухгалтерия", "ОСН_Бухгалтерия");
+        addSkill(fields, "animal_handling", "Обращение_с_животными", "ОСН_Обращение с животными");
+        addSkill(fields, "bureaucracy", "Бюрократия", "ОСН_Бюрократия");
+        addSkill(fields, "business", "Бизнес", "ОСН_Бизнес");
+        addSkill(fields, "composition", "Композиция", "ОСН_Композиция");
+        addSkill(fields, "criminology", "Криминология", "ОСН_Криминология");
+        addSkill(fields, "cryptography", "Криптография", "ОСН_Криптография");
+        addSkill(fields, "deduction", "Дедукция", "ОСН_Дедукция");
+        addSkill(fields, "education", "Образование", "ОСН_Образование");
+        addSkill(fields, "gambling", "Азартные_игры", "ОСН_Азартные_игры");
+        addSkill(fields, "language", "Язык_1", "ОСН_Язык_1");
+        addSkill(fields, "library_search", "Поиск_информации", "ОСН_Поиск_информации");
+        addSkill(fields, "local_expert", "Знание_района_1", "ОСН_Знание_района_1");
+        addSkill(fields, "science", "Наука_1", "ОСН_Наука_1");
+        addSkill(fields, "tactics", "Тактика", "ОСН_Тактика");
+        addSkill(fields, "wilderness", "Выживание_в_дикой_местности", "ОСН_Выживание_в_дикой_местности");
+        addSkill(fields, "brawling", "Драка", "ОСН_Драка");
+        addSkill(fields, "evasion", "Уклонение", "ОСН_Уклонение");
+        addSkill(fields, "martial_arts", "Боевые_искусства", "ОСН_Боевые_искусства");
+        addSkill(fields, "melee", "Холодное оружие", "ОСН_Холодное_оружие");
+        addSkill(fields, "acting", "Актёрское_мастерство", "ОСН_Актёрское_мастерство");
+        addSkill(fields, "bribery", "Взяточничество", "ОСН_Взяточничество");
+        addSkill(fields, "conversation", "Общение", "ОСН_Общение");
+        addSkill(fields, "human_perception", "Проницательность", "ОСН_Проницательность");
+        addSkill(fields, "interrogation", "Допрос", "ОСН_Допрос");
+        addSkill(fields, "persuasion", "Убеждение", "ОСН_Убеждение");
+        addSkill(fields, "personal_grooming", "Уход_за_собой", "ОСН_Уход_за_собой");
+        addSkill(fields, "streetwise", "Опыт_на_улицах", "ОСН_Опыт_на_улицах");
+        addSkill(fields, "trading", "Торговля", "ОСН_Торговля");
+        addSkill(fields, "wardrobe", "Гардероб_и_стиль", "ОСН_Гардероб_и_стиль");
+        addSkill(fields, "air_tech", "Авиатехника", "ОСН_Авиатехника");
+        addSkill(fields, "basic_tech", "Основы техники", "ОСН_Основы_техники");
+        addSkill(fields, "cybertech", "Кибертехника", "ОСН_Кибертехника");
+        addSkill(fields, "demolitions", "Взрывотехника", "ОСН_Взрывотехника");
+        addSkill(fields, "electronics", "Электроника_безопасность", "ОСН_Электроника_безопасность");
+        addSkill(fields, "first_aid", "Первая_помощь", "ОСН_Первая_помощь");
+        addSkill(fields, "forgery", "Фальсификация", "ОСН_Фальсификация");
+        addSkill(fields, "land_tech", "Автомеханика", "ОСН_Автомеханика");
+        addSkill(fields, "paint", "Живопись_рисование_скульптура", "ОСН_Живопись_рисование_скульптура");
+        addSkill(fields, "paramedic", "Парамедицина", "ОСН_Парамедицина");
+        addSkill(fields, "photo", "Фотография_видео", "ОСН_Фотография_видео");
+        addSkill(fields, "pick_lock", "Взлом_замков", "ОСН_Взлом_замков");
+        addSkill(fields, "pick_pocket", "Карманная_кража", "ОСН_Карманная_кража");
+        addSkill(fields, "sea_tech", "Судоремонт", "ОСН_Судоремонт");
+        addSkill(fields, "weaponstech", "Оружейная техника", "ОСН_Оружейная_техника");
+        addSkill(fields, "archery", "Луки_и_арбалеты", "ОСН_Луки_и_арбалеты");
+        addSkill(fields, "autofire", "Автоогонь", "ОСН_Автоогонь");
+        addSkill(fields, "handgun", "Короткоствольное_оружие", "ОСН_Короткоствольное_оружие");
+        addSkill(fields, "heavy_weapons", "Тяжёлое_оружие", "ОСН_Тяжёлое_оружие");
+        addSkill(fields, "shoulder_arms", "Длинноствольное_оружие", "ОСН_Длинноствольное_оружие");
+        addSkill(fields, "play_instrument", "Игра_на_инструменте_1", "ОСН_Игра_на_инструменте_1");
+        return Map.copyOf(fields);
+    }
+
+    private static void addSkill(Map<String, PdfSkillFields> fields, String id, String level, String base) {
+        fields.put(id, new PdfSkillFields(level, base));
+    }
+
+    private static Map<String, Deque<CyberwareSlot>> cyberwareGroups() {
+        Map<String, Deque<CyberwareSlot>> groups = new LinkedHashMap<>();
+        groups.put("audio", slots("Опция_кибераудио", "Данные_опция_кибераудио", 3, "Флажок 15"));
+        groups.put("eyes", combinedSlots(List.of(
+                slotSeries("Опция_правый_глаз", "Данные_опция_правый_глаз", 3, "Флажок 14"),
+                slotSeries("Опция_левый_глаз", "Данные_опция_левый_глаз", 3, "Флажок 16")
+        )));
+        groups.put("arms", combinedSlots(List.of(
+                slotSeries("Опция_правая_рука", "Данные_опция_правая_рука", 4, "Флажок 13"),
+                slotSeries("Опция_левая_рука", "Данные_опция_левая_рука", 4, "Флажок 9")
+        )));
+        groups.put("legs", combinedSlots(List.of(
+                slotSeries("Опция_правая_нога", "Данные_опция_правая_нога", 3, "Флажок 12"),
+                slotSeries("Опция_левая_нога", "Данные_опция_левая_нога", 3, "Флажок 10")
+        )));
+        groups.put("neural", slots("Опция_нейролинк", "Данные_опция_нейролинк", 5, "Флажок 11"));
+        groups.put("internal", slots("Внутренние_импланты", "Данные_внутренние_импланты", 7, null));
+        groups.put("external", slots("Внешние_импланты", "Данные_внешние_импланты", 7, null));
+        groups.put("style", slots("Стилевые_киберимпланты", "Данные_стилевые_киберимпланты", 7, null));
+        groups.put("borg", slots("Боргирование", "Данные_боргирование", 7, null));
+        return groups;
+    }
+
+    private static Deque<CyberwareSlot> slots(
+            String namePrefix, String dataPrefix, int count, String checkbox
+    ) {
+        return new ArrayDeque<>(slotSeries(namePrefix, dataPrefix, count, checkbox));
+    }
+
+    private static List<CyberwareSlot> slotSeries(
+            String namePrefix, String dataPrefix, int count, String checkbox
+    ) {
+        List<CyberwareSlot> slots = new ArrayList<>();
+        for (int index = 1; index <= count; index++) {
+            slots.add(new CyberwareSlot(namePrefix + "_" + index, dataPrefix + "_" + index, checkbox));
+        }
+        return slots;
+    }
+
+    private static Deque<CyberwareSlot> combinedSlots(List<List<CyberwareSlot>> lists) {
+        Deque<CyberwareSlot> result = new ArrayDeque<>();
+        lists.forEach(result::addAll);
+        return result;
+    }
+
+    public Path export(CharacterData character, Path destination) throws IOException {
+        Objects.requireNonNull(character, "character");
+        Objects.requireNonNull(destination, "destination");
+        Path parent = destination.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        byte[] template;
+        try (InputStream input = PdfExportService.class.getResourceAsStream(TEMPLATE_RESOURCE)) {
+            if (input == null) {
+                throw new IOException("PDF-шаблон не найден в приложении.");
+            }
+            template = input.readAllBytes();
+        }
+
+        try (PDDocument document = Loader.loadPDF(template)) {
+            PDAcroForm form = document.getDocumentCatalog().getAcroForm();
+            if (form == null) {
+                throw new IOException("PDF-шаблон не содержит заполняемую форму.");
+            }
+            String appearance = installUnicodeFont(document, form);
+            form.setNeedAppearances(false);
+
+            fillIdentity(form, appearance, character);
+            fillStats(form, appearance, character);
+            fillSkills(form, appearance, character);
+            fillInventory(form, appearance, character);
+            fillWeapons(form, appearance, character);
+            fillCyberware(form, appearance, character);
+            embedAvatar(document, form, character.getAvatarImage());
+
+            try (var output = Files.newOutputStream(destination)) {
+                document.save(output);
+            }
+        }
+        return destination;
+    }
+
+    private record PdfSkillFields(String level, String base) {
+    }
+
+    private record CyberwareSlot(String nameField, String dataField, String checkbox) {
+    }
+}
