@@ -4,11 +4,14 @@ import com.svyat.red_companion.model.*;
 import com.svyat.red_companion.model.CharacterData;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
+import java.util.PropertyResourceBundle;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -93,6 +96,88 @@ final class PdfExportServiceTest {
             assertEquals("Родилась в Найт-Сити.\nЛюбит скорость.", value(form.getField("Ролевое_становление")));
             assertFalse(form.getField("Имя").getWidgets().isEmpty());
             assertTrue(form.getField("Изображение1_af_image").getWidgets().getFirst().isHidden());
+        }
+    }
+
+    @Test
+    void exportsSpecializationsUsingTheApplicationResources(@TempDir Path directory) throws Exception {
+        var character = new CharacterData();
+        character.getSkills().put("science:Физика", 4);
+        try (var english = getClass().getResourceAsStream("/com/svyat/red_companion/messages.properties");
+             var russian = getClass().getResourceAsStream("/com/svyat/red_companion/messages_ru.properties")) {
+            var service = new PdfExportService();
+            Path en = service.export(character, directory.resolve("en.pdf"), new PropertyResourceBundle(english));
+            Path ru = service.export(character, directory.resolve("ru.pdf"), new PropertyResourceBundle(russian));
+            try (var enDocument = Loader.loadPDF(en.toFile()); var ruDocument = Loader.loadPDF(ru.toFile())) {
+                String enText = new PDFTextStripper().getText(enDocument);
+                String ruText = new PDFTextStripper().getText(ruDocument);
+                assertTrue(enText.contains("Additional skill specializations"));
+                assertTrue(enText.contains("Level 4, Base 10"));
+                assertTrue(ruText.contains("Дополнительные специализации навыков"));
+                assertTrue(ruText.contains("Уровень 4, База 10"));
+            }
+        }
+    }
+
+    @Test
+    void exportsAmmunitionToTheAmmunitionField() throws Exception {
+        var character = new CharacterData();
+        var entry = CatalogRepository.load().stream()
+                .filter(item -> item.id().equals("core-ammo-expansive")).findFirst().orElseThrow();
+        var ammunition = new OwnedItem(entry);
+        ammunition.setQuantity(2);
+        character.getInventory().add(ammunition);
+
+        Path exported = new PdfExportService().export(character, Path.of("target", "pdf-test", "ammunition.pdf"));
+        try (var document = Loader.loadPDF(exported.toFile())) {
+            var form = document.getDocumentCatalog().getAcroForm();
+            assertEquals("Экспансивные боеприпасы x2", value(form.getField("Боеприпасы")));
+            assertFalse(value(form.getField("Снаряжение_1")).contains("Экспансивные"));
+        }
+    }
+
+    @Test
+    void exportsAllSpecializationsAcrossAdditionalPages() throws Exception {
+        var character = new CharacterData();
+        character.getSkills().put("language", 2);
+        for (int i = 0; i < 50; i++) {
+            character.getSkills().put("science:Дисциплина" + i, i % 10);
+        }
+        Path exported = new PdfExportService().export(character, Path.of("target", "pdf-test", "specializations.pdf"));
+        try (var document = Loader.loadPDF(exported.toFile())) {
+            assertEquals(9, document.getNumberOfPages());
+            assertEquals("2", value(document.getDocumentCatalog().getAcroForm().getField("Язык_1")));
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("Наука (Дисциплина0)"));
+            assertTrue(text.contains("Наука (Дисциплина49)"));
+        }
+    }
+
+    @Test
+    void exportsCjkAndUnsupportedGlyphSpecializationsSafely(@TempDir Path directory) throws Exception {
+        var character = new CharacterData();
+        character.getSkills().put("language:日本語", 4);
+        character.getSkills().put("language:中文", 3);
+        character.getSkills().put("language:한국어", 2);
+        character.getSkills().put("martial_arts:空手😀", 5);
+        try (var russian = getClass().getResourceAsStream("/com/svyat/red_companion/messages_ru.properties")) {
+            Path exported = new PdfExportService().export(
+                    character,
+                    directory.resolve("cjk.pdf"),
+                    new PropertyResourceBundle(russian)
+            );
+            try (var document = Loader.loadPDF(exported.toFile())) {
+                String text = new PDFTextStripper().getText(document);
+                assertTrue(text.contains("Дополнительные специализации навыков"));
+                assertTrue(text.contains("Язык ("));
+                assertTrue(text.contains("Боевые искусства ("));
+                if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) {
+                    assertTrue(text.contains("日本語"), "Expected Japanese glyphs with Windows CJK font fallback");
+                    assertTrue(text.contains("中文"), "Expected Chinese glyphs with Windows CJK font fallback");
+                    assertTrue(text.contains("한국어"), "Expected Korean glyphs with Windows CJK font fallback");
+                    assertTrue(text.contains("空手"), "Expected Kanji glyphs with Windows CJK font fallback");
+                }
+            }
         }
     }
 

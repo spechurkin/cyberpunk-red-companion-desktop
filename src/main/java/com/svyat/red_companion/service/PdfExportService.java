@@ -2,6 +2,7 @@ package com.svyat.red_companion.service;
 
 import com.svyat.red_companion.model.*;
 import com.svyat.red_companion.model.CharacterData;
+import org.apache.fontbox.ttf.TrueTypeCollection;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -127,6 +128,210 @@ public final class PdfExportService {
         fillText(form, appearance, "Дисциплина_1", "Наука");
         fillText(form, appearance, "Язык_1_1", "Уличный сленг");
         fillText(form, appearance, "Инструмент_1", "Основной инструмент");
+    }
+
+    private static void appendSpecializations(
+            PDDocument document, CharacterData character, ResourceBundle messages
+    ) throws IOException {
+        List<SkillDefinition> extra = SkillRepository.forCharacter(character.getSkills()).stream()
+                .filter(skill -> skill.id().contains(":"))
+                .toList();
+        if (extra.isEmpty()) {
+            return;
+        }
+        try (InputStream input = PDType0Font.class.getResourceAsStream(FONT_RESOURCE)) {
+            if (input == null) {
+                throw new IOException("PDF font is unavailable");
+            }
+            PDType0Font primaryFont = PDType0Font.load(document, input);
+            PdfFontChain fontChain = new PdfFontChain(document, primaryFont);
+            try {
+                List<List<FontRun>> lines = new ArrayList<>();
+                for (SkillDefinition skill : extra) {
+                    int level = character.skill(skill.id());
+                    String text = skill.name() + " — " + messages.getString("skills.specialization.pdf.level") + " "
+                            + level + ", " + messages.getString("skills.specialization.pdf.base") + " "
+                            + (character.stat(skill.stat()) + level);
+                    lines.addAll(fontChain.wrap(text, 10, 490));
+                }
+                List<FontRun> titleRuns = fontChain.toRuns(messages.getString("skills.specialization.pdf.title"));
+                for (int start = 0; start < lines.size(); start += 44) {
+                    PDPage page = new PDPage(PDRectangle.A4);
+                    document.addPage(page);
+                    try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                        content.beginText();
+                        content.newLineAtOffset(50, 790);
+                        writeRuns(content, titleRuns, 12);
+                        for (int i = start; i < Math.min(start + 44, lines.size()); i++) {
+                            content.newLineAtOffset(0, -16);
+                            writeRuns(content, lines.get(i), 10);
+                        }
+                        content.endText();
+                    }
+                }
+            } finally {
+                fontChain.close();
+            }
+        }
+    }
+
+    private static void writeRuns(PDPageContentStream content, List<FontRun> runs, float fontSize) throws IOException {
+        for (FontRun run : runs) {
+            content.setFont(run.font(), fontSize);
+            content.showText(run.text());
+        }
+    }
+
+    private record FontRun(PDType0Font font, String text) {
+    }
+
+    private static final class PdfFontChain implements AutoCloseable {
+        private static final List<String> FALLBACK_FONT_PATHS = List.of(
+                // Windows CJK fonts
+                "C:\\Windows\\Fonts\\meiryo.ttc",
+                "C:\\Windows\\Fonts\\YuGothR.ttc",
+                "C:\\Windows\\Fonts\\msgothic.ttc",
+                "C:\\Windows\\Fonts\\msyh.ttc",
+                "C:\\Windows\\Fonts\\simsun.ttc",
+                "C:\\Windows\\Fonts\\malgun.ttf",
+                "C:\\Windows\\Fonts\\mingliub.ttc",
+                "C:\\Windows\\Fonts\\NotoSansJP-VF.ttf",
+                // macOS CJK fonts
+                "/System/Library/Fonts/PingFang.ttc",
+                "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+                "/System/Library/Fonts/STHeiti Light.ttc",
+                "/Library/Fonts/Arial Unicode.ttf",
+                // Linux CJK fonts
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/opentype/noto/NotoSansCJKjp-Regular.otf",
+                "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+        );
+
+        private final PDDocument document;
+        private final PDType0Font primary;
+        private final List<PDType0Font> fallbacks = new ArrayList<>();
+        private final List<TrueTypeCollection> collections = new ArrayList<>();
+        private int nextFallbackIndex;
+
+        private PdfFontChain(PDDocument document, PDType0Font primary) {
+            this.document = document;
+            this.primary = primary;
+        }
+
+        private List<List<FontRun>> wrap(String text, float fontSize, float maxWidth) throws IOException {
+            List<List<FontRun>> lines = new ArrayList<>();
+            List<FontRun> current = new ArrayList<>();
+            float width = 0;
+            for (int offset = 0; offset < text.length();) {
+                int codePoint = text.codePointAt(offset);
+                offset += Character.charCount(codePoint);
+                ResolvedGlyph glyph = resolve(codePoint);
+                float glyphWidth = glyph.font().getStringWidth(glyph.text()) * fontSize / 1000f;
+                if (!current.isEmpty() && width + glyphWidth > maxWidth) {
+                    lines.add(mergeRuns(current));
+                    current.clear();
+                    width = 0;
+                }
+                current.add(new FontRun(glyph.font(), glyph.text()));
+                width += glyphWidth;
+            }
+            lines.add(mergeRuns(current));
+            return lines;
+        }
+
+        private List<FontRun> toRuns(String text) {
+            List<FontRun> raw = new ArrayList<>();
+            for (int offset = 0; offset < text.length();) {
+                int codePoint = text.codePointAt(offset);
+                offset += Character.charCount(codePoint);
+                ResolvedGlyph glyph = resolve(codePoint);
+                raw.add(new FontRun(glyph.font(), glyph.text()));
+            }
+            return mergeRuns(raw);
+        }
+
+        private static List<FontRun> mergeRuns(List<FontRun> raw) {
+            List<FontRun> merged = new ArrayList<>();
+            for (FontRun run : raw) {
+                if (!merged.isEmpty() && merged.getLast().font() == run.font()) {
+                    FontRun previous = merged.removeLast();
+                    merged.add(new FontRun(run.font(), previous.text() + run.text()));
+                } else {
+                    merged.add(run);
+                }
+            }
+            return merged;
+        }
+
+        private ResolvedGlyph resolve(int codePoint) {
+            String ch = new String(Character.toChars(codePoint));
+            if (canEncode(primary, ch)) {
+                return new ResolvedGlyph(primary, ch);
+            }
+            for (PDType0Font fallback : fallbacks) {
+                if (canEncode(fallback, ch)) {
+                    return new ResolvedGlyph(fallback, ch);
+                }
+            }
+            while (nextFallbackIndex < FALLBACK_FONT_PATHS.size()) {
+                PDType0Font loaded = loadNextFallback();
+                if (loaded != null && canEncode(loaded, ch)) {
+                    return new ResolvedGlyph(loaded, ch);
+                }
+            }
+            return new ResolvedGlyph(primary, "?");
+        }
+
+        private static boolean canEncode(PDType0Font font, String ch) {
+            try {
+                return font.getStringWidth(ch) >= 0;
+            } catch (IOException | IllegalArgumentException ignored) {
+                return false;
+            }
+        }
+
+        private PDType0Font loadNextFallback() {
+            String candidate = FALLBACK_FONT_PATHS.get(nextFallbackIndex++);
+            Path path = Path.of(candidate);
+            if (!Files.isRegularFile(path)) {
+                return null;
+            }
+            try {
+                PDType0Font loaded;
+                if (candidate.toLowerCase(Locale.ROOT).endsWith(".ttc")) {
+                    TrueTypeCollection ttc = new TrueTypeCollection(path.toFile());
+                    collections.add(ttc);
+                    List<PDType0Font> first = new ArrayList<>(1);
+                    ttc.processAllFonts(ttf -> {
+                        if (first.isEmpty()) {
+                            first.add(PDType0Font.load(document, ttf, true));
+                        }
+                    });
+                    loaded = first.isEmpty() ? null : first.getFirst();
+                } else {
+                    loaded = PDType0Font.load(document, path.toFile());
+                }
+                if (loaded != null) {
+                    fallbacks.add(loaded);
+                }
+                return loaded;
+            } catch (IOException | RuntimeException ignored) {
+                // Skip unreadable or unsupported OS font files and continue searching fallbacks.
+                return null;
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            for (TrueTypeCollection collection : collections) {
+                collection.close();
+            }
+        }
+
+        private record ResolvedGlyph(PDType0Font font, String text) {
+        }
     }
 
     private static void fillInventory(PDAcroForm form, String appearance, CharacterData character) throws IOException {
@@ -495,8 +700,13 @@ public final class PdfExportService {
     }
 
     public Path export(CharacterData character, Path destination) throws IOException {
+        return export(character, destination, ResourceBundle.getBundle("com.svyat.red_companion.messages"));
+    }
+
+    public Path export(CharacterData character, Path destination, ResourceBundle messages) throws IOException {
         Objects.requireNonNull(character, "character");
         Objects.requireNonNull(destination, "destination");
+        Objects.requireNonNull(messages, "messages");
         Path parent = destination.toAbsolutePath().getParent();
         if (parent != null) {
             Files.createDirectories(parent);
@@ -525,6 +735,7 @@ public final class PdfExportService {
             fillWeapons(form, appearance, character);
             fillCyberware(form, appearance, character);
             embedAvatar(document, form, character.getAvatarImage());
+            appendSpecializations(document, character, messages);
 
             try (var output = Files.newOutputStream(destination)) {
                 document.save(output);
