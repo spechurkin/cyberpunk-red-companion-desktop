@@ -47,4 +47,31 @@ public record CatalogItem(
     public boolean isCyberware() {
         return !"chrome-elf4nt".equals(id) && CYBERWARE_CATEGORIES.contains(category);
     }
+
+    public boolean isArmor() {
+        return "Броня".equals(category);
+    }
+
+    public ArmorSlot defaultArmorSlot() {
+        if (!isArmor() || stoppingPower <= 0) {
+            return ArmorSlot.NONE;
+        }
+        return switch (id) {
+            case "chrome-helmet" -> ArmorSlot.HEAD;
+            case "core-bodyweight-suit",
+                 "chrome-bunker-gear",
+                 "chrome-lotos-netsuit",
+                 "chrome-tactical-smart",
+                 "interface-hazmat",
+                 "interface-light-metalgear" -> ArmorSlot.BOTH;
+            default -> ArmorSlot.BODY;
+        };
+    }
+
+    public enum ArmorSlot {
+        NONE,
+        HEAD,
+        BODY,
+        BOTH
+    }
 }
