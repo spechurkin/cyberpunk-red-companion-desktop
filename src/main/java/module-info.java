@@ -5,6 +5,6 @@ module ru.cyberpunkred.companion {
     requires javafx.web;
     requires org.apache.pdfbox;
 
-    exports com.svyat.red_companion;
-    opens com.svyat.red_companion.controller to javafx.fxml;
+    exports io.github.spechurkin.red_companion;
+    opens io.github.spechurkin.red_companion.controller to javafx.fxml;
 }
