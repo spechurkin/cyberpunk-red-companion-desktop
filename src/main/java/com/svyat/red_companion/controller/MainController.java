@@ -5,6 +5,8 @@ import com.svyat.red_companion.model.CharacterData;
 import com.svyat.red_companion.service.*;
 import com.svyat.red_companion.view.Die3DView;
 import com.svyat.red_companion.view.RichTextDocument;
+import com.svyat.red_companion.view.ThemeService;
+import com.svyat.red_companion.view.ThemeService.ThemeMode;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.IntegerProperty;
@@ -89,7 +91,16 @@ public final class MainController implements Initializable {
     @FXML
     private Label saveIndicatorLabel;
     @FXML
+    private Label saveStateTextLabel;
+    @FXML
+    private ImageView wordmarkImageView;
+    @FXML
+    private ImageView ecgImageView;
+    @FXML
+    private ComboBox<ThemeMode> themeComboBox;
+    @FXML
     private Label statusLabel;
+    @FXML
     private StackPane diceOverlay;
     @FXML
     private FlowPane dicePane;
@@ -290,7 +301,7 @@ public final class MainController implements Initializable {
         if (item.rateOfFire() > 0) values.add("СКА " + item.rateOfFire());
         if (item.stoppingPower() > 0) values.add("ОС " + item.stoppingPower());
         if (item.humanityLoss() > 0) values.add("ПЧ " + item.humanityLoss());
-        return values.isEmpty() ? "—" : String.join(" · ", values);
+        return values.isEmpty() ? "-" : String.join(" · ", values);
     }
 
     private static String money(int value) {
@@ -327,8 +338,18 @@ public final class MainController implements Initializable {
         setupListeners();
         loadCatalog();
         loadCharacters();
+        if (themeComboBox != null) {
+            themeComboBox.setItems(FXCollections.observableArrayList(ThemeMode.values()));
+            themeComboBox.getSelectionModel().select(ThemeService.activeMode());
+            themeComboBox.setOnAction(event -> applyThemeSelection(themeComboBox.getValue()));
+        }
+        applyBrandingAssets(ThemeService.activeMode());
         autoSave.setOnFinished(event -> persistNow());
-        diceOverlayHide.setOnFinished(event -> diceOverlay.setVisible(false));
+        diceOverlayHide.setOnFinished(event -> {
+            if (diceOverlay != null) {
+                diceOverlay.setVisible(false);
+            }
+        });
         Platform.runLater(() -> {
             installKeyboardShortcuts();
             setupRichTextWebViews();
@@ -354,7 +375,6 @@ public final class MainController implements Initializable {
                     return;
                 }
                 setText(character.toString());
-                setStyle("-fx-font-weight: 700;");
             }
         });
     }
@@ -497,6 +517,13 @@ public final class MainController implements Initializable {
         textColumn(catalogCategoryColumn, CatalogItem::category);
         catalogPriceColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().priceLabel()));
         catalogStatsColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(catalogStats(data.getValue())));
+        skillLevelColumn.getStyleClass().add("num-cell");
+        skillBaseColumn.getStyleClass().add("num-cell");
+        weaponRofColumn.getStyleClass().add("num-cell");
+        inventoryQuantityColumn.getStyleClass().add("num-cell");
+        inventoryPriceColumn.getStyleClass().add("num-cell");
+        cyberwarePriceColumn.getStyleClass().add("num-cell");
+        catalogPriceColumn.getStyleClass().add("num-cell");
         catalogSourceColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().sourceReference()));
     }
 
@@ -597,7 +624,7 @@ public final class MainController implements Initializable {
     }
 
     private void setupRichTextWebViews() {
-        URL stylesheet = MainController.class.getResource("/com/svyat/red_companion/rich-text-editor.css");
+        URL stylesheet = ThemeService.richTextStylesheet(ThemeService.activeMode());
         setupRichTextWebView(
                 biographyEditor,
                 stylesheet,
@@ -605,6 +632,50 @@ public final class MainController implements Initializable {
                 "Личная история изменена"
         );
         setupRichTextWebView(notesEditor, stylesheet, CharacterData::getNotes, "Заметки изменены");
+    }
+
+    private void applyThemeSelection(ThemeMode mode) {
+        if (mode == null) {
+            return;
+        }
+        if (root.getScene() != null) {
+            ThemeService.apply(root.getScene(), mode);
+        }
+        applyBrandingAssets(mode);
+        URL editorSheet = ThemeService.richTextStylesheet(mode);
+        applyEditorStylesheet(biographyEditor, editorSheet);
+        applyEditorStylesheet(notesEditor, editorSheet);
+        statusLabel.setText("Тема: " + mode.label());
+    }
+
+    private void applyBrandingAssets(ThemeMode mode) {
+        if (wordmarkImageView != null) {
+            wordmarkImageView.setImage(ThemeService.wordmark(mode));
+        }
+        if (ecgImageView != null) {
+            ecgImageView.setImage(ThemeService.ecgStrip(mode));
+        }
+    }
+
+    private void applyEditorStylesheet(HTMLEditor editor, URL stylesheet) {
+        if (editor == null || stylesheet == null) {
+            return;
+        }
+        if (editor.lookup(".web-view") instanceof WebView webView) {
+            webView.getEngine().setUserStyleSheetLocation(stylesheet.toExternalForm());
+        }
+    }
+
+    private void setSaveIndicator(String stateClass, String text) {
+        if (saveIndicatorLabel != null) {
+            saveIndicatorLabel.getStyleClass().removeAll("save-state-saved", "save-state-saving", "save-state-error");
+            saveIndicatorLabel.getStyleClass().add(stateClass);
+        }
+        if (saveStateTextLabel != null) {
+            saveStateTextLabel.getStyleClass().removeAll("save-state-saved", "save-state-saving", "save-state-error");
+            saveStateTextLabel.getStyleClass().add(stateClass);
+            saveStateTextLabel.setText(text);
+        }
     }
 
     private void setupRichTextWebView(
@@ -735,7 +806,7 @@ public final class MainController implements Initializable {
 
     private CharacterData copyOf(CharacterData source) {
         var copy = new CharacterData();
-        copy.setName(source.getName() + " — копия");
+        copy.setName(source.getName() + " (копия)");
         copy.setHandle(source.getHandle());
         copy.setAvatarImage(source.getAvatarImage());
         copy.setRoles(source.getRoles());
@@ -907,6 +978,8 @@ public final class MainController implements Initializable {
 
         var removeButton = new Button("×");
         removeButton.setMnemonicParsing(false);
+        removeButton.setAccessibleText("Удалить роль");
+        removeButton.setTooltip(new Tooltip("Удалить роль"));
         removeButton.getStyleClass().addAll("danger-button", "role-remove-button");
 
         var row = new HBox(7, roleCombo, rankLabel, rankSpinner, removeButton);
@@ -976,7 +1049,7 @@ public final class MainController implements Initializable {
             return;
         }
         saveFormToCharacter();
-        saveIndicatorLabel.setStyle("-fx-text-fill: #ffcc00;");
+        setSaveIndicator("save-state-saving", "СОХРАНЕНИЕ…");
         statusLabel.setText(message + " · сохранение…");
         autoSave.playFromStart();
     }
@@ -985,10 +1058,10 @@ public final class MainController implements Initializable {
         saveFormToCharacter();
         try {
             store.save(characters);
-            saveIndicatorLabel.setStyle("-fx-text-fill: #26e7a6;");
+            setSaveIndicator("save-state-saved", "СОХРАНЕНО");
             statusLabel.setText("Сохранено локально");
         } catch (IllegalStateException error) {
-            saveIndicatorLabel.setStyle("-fx-text-fill: #ff335f;");
+            setSaveIndicator("save-state-error", "ОШИБКА");
             statusLabel.setText("Ошибка сохранения");
             showError("Не удалось сохранить данные", error.getMessage());
         }
@@ -1120,7 +1193,7 @@ public final class MainController implements Initializable {
     }
 
     private void displayAvatar(Image image) {
-        double targetAspectRatio = 9.0 / 16.0;
+        double targetAspectRatio = 3.0 / 4.0;
         double viewportWidth = image.getWidth();
         double viewportHeight = image.getHeight();
         if (viewportWidth / viewportHeight > targetAspectRatio) {
@@ -1169,9 +1242,9 @@ public final class MainController implements Initializable {
         addCatalogButton.setDisable(item == null || item.category().equals("Правила"));
         if (item == null) {
             catalogDetailsNameLabel.setText("Выберите предмет");
-            catalogDetailsCategoryLabel.setText("—");
+            catalogDetailsCategoryLabel.setText("КАТАЛОГ");
             catalogDetailsStatsLabel.setText("");
-            catalogDetailsLabel.setText("Здесь появятся описание и параметры из справочника.");
+            catalogDetailsLabel.setText("Выберите строку таблицы, чтобы открыть описание и параметры из книг.");
             catalogDetailsSourceLabel.setText("");
             return;
         }
@@ -1393,6 +1466,15 @@ public final class MainController implements Initializable {
         root.getScene().getAccelerators().put(
                 new KeyCodeCombination(KeyCode.N, KeyCombination.CONTROL_DOWN),
                 this::createCharacter
+        );
+        root.getScene().getAccelerators().put(
+                new KeyCodeCombination(KeyCode.ESCAPE),
+                () -> {
+                    diceOverlayHide.stop();
+                    if (diceOverlay != null) {
+                        diceOverlay.setVisible(false);
+                    }
+                }
         );
     }
 
