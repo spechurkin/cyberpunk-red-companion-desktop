@@ -63,7 +63,7 @@ public final class CharacterData implements Serializable {
 
     public int maximumHumanity() {
         int maximumHumanityLoss = cyberware.stream()
-                .filter(CyberwareEntry::isInstalled)
+                .filter(item -> item.isInstalled() && item.getHumanityLoss() > 0)
                 .mapToInt(item -> {
                     if ("chrome-elf4nt".equals(item.getCatalogId())) {
                         return 0;
