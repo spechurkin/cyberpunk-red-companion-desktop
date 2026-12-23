@@ -960,29 +960,53 @@
     -fx-padding: 10px 12px;
 }
 
+.skill-add-bar > .combo-box,
+.skill-add-bar > .text-field,
+.skill-add-bar > .button {
+    -fx-min-height: 36px;
+    -fx-pref-height: 36px;
+}
+
+.skill-add-error {
+    -fx-font-size: 12px;
+    -fx-padding: 0 2px;
+}
+
 .skill-group-header {
     -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
     -fx-font-size: 14px;
     -fx-font-weight: 700;
     -fx-text-fill: -cpr-table-hdr-fg;
     -fx-background-color: -cpr-table-hdr-bg;
-    -fx-border-color: transparent transparent -cpr-accent transparent;
+    -fx-border-color: transparent transparent -cpr-accent-btn transparent;
     -fx-border-width: 0 0 2px 0;
     -fx-padding: 6px 10px;
 }
 
-.skill-specialization-row {
-    -fx-border-color: transparent transparent -cpr-border-subtle -cpr-accent;
+/* Uses -cpr-accent-btn so Danger Gal Light keeps >=3:1 non-text contrast on every row surface. */
+.skill-specialization-row,
+.skill-specialization-row:selected {
+    -fx-border-color: transparent transparent -cpr-border-subtle -cpr-accent-btn;
     -fx-border-width: 0 0 1px 3px;
 }
 
-.skill-specialization-row .table-cell:first-child {
+/* Applied directly on the name TableCell because JavaFX CSS ignores :first-child. */
+.skill-name-cell-specialized {
     -fx-padding: 8px 10px 8px 18px;
+}
+
+.skill-name-cell-content {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.skill-name-label {
+    -fx-text-fill: -cpr-text;
 }
 
 .skill-multiplier-badge {
     -fx-background-color: -cpr-accent-soft;
-    -fx-border-color: -cpr-accent;
+    -fx-border-color: -cpr-accent-btn;
     -fx-border-width: 1px;
     -fx-background-radius: 2px;
     -fx-border-radius: 2px;
@@ -991,6 +1015,11 @@
     -fx-font-size: 11px;
     -fx-font-weight: 700;
     -fx-text-fill: -cpr-accent-text;
+}
+
+.skill-remove-cell {
+    -fx-alignment: center;
+    -fx-padding: 4px 8px;
 }
 
 .danger-button.skill-remove-button,
@@ -1006,6 +1035,18 @@
     -fx-font-family: "IBM Plex Sans", "Segoe UI";
     -fx-font-size: 16px;
     -fx-font-weight: 700;
+}
+
+.danger-button.skill-remove-button:focused,
+.skill-remove-button:focused {
+    -fx-border-color: -cpr-accent-btn;
+    -fx-border-width: 2px;
+}
+
+.danger-button.skill-remove-button:disabled,
+.skill-remove-button:disabled {
+    -fx-opacity: 0.48;
+    -fx-cursor: default;
 }
 
 .skill-chip {

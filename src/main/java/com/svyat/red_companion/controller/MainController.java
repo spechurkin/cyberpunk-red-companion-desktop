@@ -58,6 +58,11 @@ public final class MainController implements Initializable {
             "Рокер", "Соло", "Нетраннер", "Техник", "Медтех",
             "Медиа", "Правоохранитель", "Корпорат", "Кочевник", "Фиксер"
     );
+    // TODO(merge): replace with Codex's SkillRepository.specializable() / specialization() / forCharacter().
+    private static final Set<String> SPECIALIZABLE_UI_IDS = Set.of(
+            "language", "local_expert", "science", "martial_arts", "play_instrument"
+    );
+    private ResourceBundle resources;
     private final CharacterStore store = new CharacterStore();
     private final ObservableList<CharacterData> characters = FXCollections.observableArrayList();
     private final ObservableList<SkillRow> skills = FXCollections.observableArrayList();
@@ -159,6 +164,14 @@ public final class MainController implements Initializable {
     @FXML
     private CheckBox onlyBasicSkillsCheck;
     @FXML
+    private ComboBox<SkillDefinition> skillSpecializationTypeCombo;
+    @FXML
+    private TextField skillSpecializationNameField;
+    @FXML
+    private Button addSkillSpecializationButton;
+    @FXML
+    private Label skillSpecializationErrorLabel;
+    @FXML
     private TableView<SkillRow> skillTable;
     @FXML
     private TableColumn<SkillRow, String> skillNameColumn;
@@ -172,6 +185,8 @@ public final class MainController implements Initializable {
     private TableColumn<SkillRow, Integer> skillBaseColumn;
     @FXML
     private TableColumn<SkillRow, Void> skillRollColumn;
+    @FXML
+    private TableColumn<SkillRow, Void> skillRemoveColumn;
     @FXML
     private Label hpSummaryLabel;
     @FXML
@@ -332,6 +347,7 @@ public final class MainController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        this.resources = resources;
         setupControls();
         setupTables();
         setupFilters();
@@ -365,6 +381,16 @@ public final class MainController implements Initializable {
         integerSpinner(armorBodySpinner, 0, 30, 0);
         statSpinners().values().forEach(spinner -> integerSpinner(spinner, 1, 20, 6));
 
+        var specializable = SkillRepository.all().stream()
+                .filter(skill -> SPECIALIZABLE_UI_IDS.contains(skill.id()))
+                .toList();
+        skillSpecializationTypeCombo.setItems(FXCollections.observableArrayList(specializable));
+        skillSpecializationTypeCombo.setCellFactory(list -> specializationComboCell());
+        skillSpecializationTypeCombo.setButtonCell(specializationComboCell());
+        if (!specializable.isEmpty()) {
+            skillSpecializationTypeCombo.getSelectionModel().selectFirst();
+        }
+
         characterList.setCellFactory(list -> new ListCell<>() {
             @Override
             protected void updateItem(CharacterData character, boolean empty) {
@@ -380,9 +406,40 @@ public final class MainController implements Initializable {
     }
 
     private void setupTables() {
-        skillNameColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(
-                data.getValue().definition().name() + (data.getValue().definition().multiplier() == 2 ? "  ×2" : "")
-        ));
+        skillNameColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().name()));
+        skillNameColumn.setCellFactory(column -> new TableCell<>() {
+            private final Label nameLabel = new Label();
+            private final Label multiplierBadge = new Label("×2");
+            private final HBox content = new HBox(nameLabel, multiplierBadge);
+
+            {
+                nameLabel.getStyleClass().add("skill-name-label");
+                nameLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
+                multiplierBadge.getStyleClass().add("skill-multiplier-badge");
+                content.getStyleClass().add("skill-name-cell-content");
+            }
+
+            @Override
+            protected void updateItem(String name, boolean empty) {
+                super.updateItem(name, empty);
+                getStyleClass().remove("skill-name-cell-specialized");
+                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                    setGraphic(null);
+                    setText(null);
+                    return;
+                }
+                SkillDefinition definition = getTableView().getItems().get(getIndex()).definition();
+                nameLabel.setText(name);
+                boolean doubleCost = definition.multiplier() == 2;
+                multiplierBadge.setVisible(doubleCost);
+                multiplierBadge.setManaged(doubleCost);
+                if (isSpecialization(definition)) {
+                    getStyleClass().add("skill-name-cell-specialized");
+                }
+                setText(null);
+                setGraphic(content);
+            }
+        });
         skillGroupColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().group()));
         skillStatColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().stat()));
         skillLevelColumn.setCellValueFactory(data -> data.getValue().levelProperty().asObject());
@@ -397,13 +454,56 @@ public final class MainController implements Initializable {
 
             {
                 button.getStyleClass().add("table-action");
-                button.setOnAction(event -> rollSkill(getTableView().getItems().get(getIndex())));
+                button.setOnAction(event -> {
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        rollSkill(getTableView().getItems().get(index));
+                    }
+                });
             }
 
             @Override
             protected void updateItem(Void value, boolean empty) {
                 super.updateItem(value, empty);
                 setGraphic(empty ? null : button);
+            }
+        });
+        skillRemoveColumn.setCellFactory(column -> new TableCell<>() {
+            private final Button button = new Button("×");
+
+            {
+                String label = message("skills.specialization.remove");
+                button.getStyleClass().addAll("danger-button", "skill-remove-button");
+                button.setAccessibleText(label);
+                button.setTooltip(new Tooltip(label));
+                button.setOnAction(event -> {
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        removeSkillSpecialization(getTableView().getItems().get(index));
+                    }
+                });
+                getStyleClass().add("skill-remove-cell");
+            }
+
+            @Override
+            protected void updateItem(Void value, boolean empty) {
+                super.updateItem(value, empty);
+                int index = getIndex();
+                boolean removable = !empty
+                        && index >= 0
+                        && index < getTableView().getItems().size()
+                        && isSpecialization(getTableView().getItems().get(index).definition());
+                setGraphic(removable ? button : null);
+            }
+        });
+        skillTable.setRowFactory(table -> new TableRow<>() {
+            @Override
+            protected void updateItem(SkillRow row, boolean empty) {
+                super.updateItem(row, empty);
+                getStyleClass().remove("skill-specialization-row");
+                if (!empty && row != null && isSpecialization(row.definition())) {
+                    getStyleClass().add("skill-specialization-row");
+                }
             }
         });
         skillTable.setEditable(true);
@@ -594,6 +694,12 @@ public final class MainController implements Initializable {
 
         skillSearchField.textProperty().addListener((observable, oldValue, newValue) -> filterSkills());
         onlyBasicSkillsCheck.selectedProperty().addListener((observable, oldValue, newValue) -> filterSkills());
+        skillSpecializationNameField.textProperty().addListener((observable, oldValue, newValue) ->
+                clearSpecializationError()
+        );
+        skillSpecializationTypeCombo.valueProperty().addListener((observable, oldValue, newValue) ->
+                clearSpecializationError()
+        );
         catalogSearchField.textProperty().addListener((observable, oldValue, newValue) -> filterCatalog());
         catalogSourceCombo.valueProperty().addListener((observable, oldValue, newValue) -> filterCatalog());
         catalogCategoryCombo.valueProperty().addListener((observable, oldValue, newValue) -> filterCatalog());
@@ -608,6 +714,14 @@ public final class MainController implements Initializable {
         skillTable.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2 && skillTable.getSelectionModel().getSelectedItem() != null) {
                 rollSkill(skillTable.getSelectionModel().getSelectedItem());
+            }
+        });
+        skillTable.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.DELETE
+                    && skillTable.getEditingCell() == null
+                    && !(event.getTarget() instanceof TextInputControl)) {
+                removeSkillSpecialization();
+                event.consume();
             }
         });
     }
@@ -1112,6 +1226,122 @@ public final class MainController implements Initializable {
     private void refreshSkillBases() {
         skills.forEach(SkillRow::refreshBase);
         skillTable.refresh();
+    }
+
+    // TODO(merge): delegate creation/validation/grouping/persistence to Codex's SkillRepository methods.
+    @FXML
+    private void addSkillSpecialization() {
+        if (currentCharacter == null) {
+            showSpecializationError("skills.specialization.no_character");
+            return;
+        }
+        SkillDefinition parent = skillSpecializationTypeCombo.getValue();
+        if (parent == null) {
+            showSpecializationError("skills.specialization.type_required");
+            return;
+        }
+        String label = skillSpecializationNameField.getText() == null
+                ? ""
+                : skillSpecializationNameField.getText().strip();
+        if (label.isEmpty() || label.length() > 80 || label.codePoints().anyMatch(Character::isISOControl)) {
+            showSpecializationError("skills.specialization.invalid");
+            return;
+        }
+        String id = parent.id() + ":" + label;
+        String normalizedId = normalized(id);
+        boolean exists = skills.stream().anyMatch(row -> normalized(row.definition().id()).equals(normalizedId));
+        if (exists) {
+            showSpecializationError("skills.specialization.duplicate");
+            return;
+        }
+        var definition = new SkillDefinition(
+                id,
+                parentDisplayName(parent) + " (" + label + ")",
+                parent.group(),
+                parent.stat(),
+                parent.multiplier(),
+                false
+        );
+        SkillRow row = new SkillRow(definition, 0);
+        skills.add(row);
+        clearSpecializationError();
+        skillSpecializationNameField.clear();
+        onlyBasicSkillsCheck.setSelected(false);
+        skillSearchField.clear();
+        skillTable.getSelectionModel().select(row);
+        skillTable.scrollTo(row);
+        requestSave(message("skills.specialization.added"));
+    }
+
+    @FXML
+    private void removeSkillSpecialization() {
+        removeSkillSpecialization(skillTable.getSelectionModel().getSelectedItem());
+    }
+
+    private void removeSkillSpecialization(SkillRow row) {
+        if (currentCharacter == null || row == null || !isSpecialization(row.definition())) {
+            return;
+        }
+        var confirmation = new Alert(
+                Alert.AlertType.CONFIRMATION,
+                message("skills.specialization.confirm"),
+                ButtonType.CANCEL,
+                ButtonType.OK
+        );
+        confirmation.setTitle(message("skills.specialization.title"));
+        confirmation.setHeaderText(row.definition().name());
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+            skills.remove(row);
+            currentCharacter.getSkills().remove(row.definition().id());
+            clearSpecializationError();
+            requestSave(message("skills.specialization.removed"));
+        }
+    }
+
+    private ListCell<SkillDefinition> specializationComboCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(SkillDefinition skill, boolean empty) {
+                super.updateItem(skill, empty);
+                if (empty || skill == null) {
+                    setText(null);
+                    return;
+                }
+                setText(parentDisplayName(skill) + (skill.multiplier() == 2 ? " (×2)" : ""));
+            }
+        };
+    }
+
+    private static boolean isSpecialization(SkillDefinition definition) {
+        return definition != null && definition.id().contains(":");
+    }
+
+    private static String parentDisplayName(SkillDefinition skill) {
+        return skill.name().replaceFirst(" \\([^)]*\\)$", "");
+    }
+
+    private String message(String key) {
+        return resources != null && resources.containsKey(key) ? resources.getString(key) : key;
+    }
+
+    private void showSpecializationError(String key) {
+        String text = message(key);
+        if (skillSpecializationErrorLabel != null) {
+            skillSpecializationErrorLabel.setText(text);
+            skillSpecializationErrorLabel.setVisible(true);
+            skillSpecializationErrorLabel.setManaged(true);
+        }
+        if (statusLabel != null) {
+            statusLabel.setText(text);
+        }
+    }
+
+    private void clearSpecializationError() {
+        if (skillSpecializationErrorLabel != null && skillSpecializationErrorLabel.isVisible()) {
+            skillSpecializationErrorLabel.setText("");
+            skillSpecializationErrorLabel.setVisible(false);
+            skillSpecializationErrorLabel.setManaged(false);
+        }
     }
 
     @FXML
