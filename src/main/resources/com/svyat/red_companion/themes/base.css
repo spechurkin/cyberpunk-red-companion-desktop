@@ -1,0 +1,1037 @@
+/* Cyberpunk RED Companion - Dark Carbon ("Найт-Сити") theme.
+ * All surfaces, text, and borders reference semantic looked-up tokens
+ * so theme-paper.css switches the full UI without duplicating rules.
+ */
+.root {
+    -cpr-bg: #0e0e10;
+    -cpr-bg-bar: #09090b;
+    -cpr-rail: #121215;
+    -cpr-surface: #16161a;
+    -cpr-surface-elev: #1e1e24;
+    -cpr-surface-input: #0e0e11;
+    -cpr-row-even: #141418;
+    -cpr-row-odd: #19191e;
+    -cpr-row-hover: #24191c;
+    -cpr-row-selected: #3a1317;
+    -cpr-table-hdr-bg: #1e1e24;
+    -cpr-table-hdr-fg: #f2efec;
+    -cpr-table-hdr-rule: #dc2028;
+
+    -cpr-text: #f2efec;
+    -cpr-text-secondary: #d4cfca;
+    -cpr-text-muted: #a8a29e;
+    -cpr-text-prompt: #8c8682;
+
+    -cpr-accent: #cc3c28;
+    -cpr-accent-btn: #cc3c28;
+    -cpr-accent-hover: #a52e1e;
+    -cpr-accent-pressed: #802115;
+    -cpr-accent-text: #f0644e;
+    -cpr-accent-soft: #2a0a06;
+    -cpr-on-accent: #ffffff;
+
+    -cpr-border: #3a3a42;
+    -cpr-border-control: #6e6e78;
+    -cpr-border-subtle: #26262c;
+    -cpr-divider: #2e2e35;
+
+    -cpr-good: #5ce0a8;
+    -cpr-warning: #f2c14e;
+    -cpr-danger: #ff7a82;
+    -cpr-danger-border: #a8323a;
+    -cpr-danger-hover-bg: #3b171b;
+
+    -cpr-control-bg: #1e1e24;
+    -cpr-control-hover: #292931;
+    -cpr-track: #26262d;
+
+    -fx-font-family: "IBM Plex Sans", "Segoe UI", "Arial";
+    -fx-font-size: 13px;
+    -fx-background-color: -cpr-bg;
+    -fx-text-fill: -cpr-text;
+    -fx-accent: -cpr-accent;
+    -fx-focus-color: -cpr-accent;
+    -fx-faint-focus-color: transparent;
+}
+
+.label {
+    -fx-text-fill: -cpr-text;
+}
+
+/* ---------- Top command bar ---------- */
+.top-bar {
+    -fx-background-color: -cpr-bg-bar;
+    -fx-border-color: transparent transparent -cpr-accent transparent;
+    -fx-border-width: 0 0 2px 0;
+}
+
+.wordmark-sub {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.source-meta {
+    -fx-font-family: "IBM Plex Sans", "Segoe UI";
+    -fx-font-size: 12px;
+    -fx-font-weight: 500;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.top-bar .separator .line {
+    -fx-border-color: transparent -cpr-border-subtle transparent transparent;
+    -fx-border-width: 0 1px 0 0;
+}
+
+/* ---------- Rail and workspace ---------- */
+.sidebar {
+    -fx-background-color: -cpr-rail;
+    -fx-border-color: transparent -cpr-border-subtle transparent transparent;
+    -fx-border-width: 0 1px 0 0;
+}
+
+.workspace,
+.page,
+.tab-pane > .tab-content-area,
+.scroll-pane,
+.scroll-pane > .viewport {
+    -fx-background-color: -cpr-bg;
+}
+
+.identity-bar {
+    -fx-background-color: -cpr-surface;
+    -fx-border-color: transparent transparent -cpr-border-subtle transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.status-bar {
+    -fx-background-color: -cpr-bg-bar;
+    -fx-border-color: -cpr-border-subtle transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+/* ---------- Typography hierarchy ---------- */
+.sidebar-title,
+.section-title {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 22px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text;
+}
+
+.sidebar-title {
+    -fx-font-size: 18px;
+}
+
+.section-title-small {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text;
+}
+
+.section-reference {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 11px;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.field-label,
+.metric-label {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -cpr-text-secondary;
+}
+
+.muted-text,
+.metric-caption {
+    -fx-font-size: 12px;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.red-mark {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-accent-text;
+}
+
+.counter {
+    -fx-background-color: -cpr-accent-btn;
+    -fx-background-radius: 2px;
+    -fx-padding: 3px 9px;
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-on-accent;
+}
+
+/* ---------- Save and combat status ---------- */
+.status-good,
+.save-state-saved {
+    -fx-text-fill: -cpr-good;
+    -fx-font-weight: 600;
+}
+
+.hp-summary {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+}
+
+.status-warning,
+.save-state-saving {
+    -fx-text-fill: -cpr-warning;
+    -fx-font-weight: 600;
+}
+
+.status-danger,
+.save-state-error {
+    -fx-text-fill: -cpr-danger;
+    -fx-font-weight: 700;
+}
+
+.save-indicator {
+    -fx-font-size: 11px;
+}
+
+.save-state-text {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 11px;
+}
+
+/* ---------- Avatar and role controls ---------- */
+.avatar-button {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-content-display: graphic-only;
+    -fx-cursor: hand;
+    -fx-padding: 0;
+}
+
+.avatar-button:hover {
+    -fx-background-color: -cpr-row-hover;
+}
+
+.avatar-button:focused {
+    -fx-border-color: -cpr-text;
+    -fx-border-width: 2px;
+}
+
+.avatar-placeholder {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text-secondary;
+}
+
+.role-entry {
+    -fx-background-color: -cpr-bg;
+    -fx-border-color: -cpr-border;
+    -fx-border-width: 1px;
+    -fx-padding: 4px 6px;
+}
+
+.danger-button.role-remove-button,
+.role-remove-button {
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-max-width: 34px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-padding: 0;
+    -fx-alignment: center;
+    -fx-text-overrun: clip;
+    -fx-font-family: "IBM Plex Sans", "Segoe UI";
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+}
+
+/* ---------- KPI strips and single-layer panels ---------- */
+.metric-strip {
+    -fx-background-color: -cpr-surface;
+    -fx-border-color: -cpr-accent transparent -cpr-border-subtle transparent;
+    -fx-border-width: 3px 0 1px 0;
+    -fx-padding: 14px 16px;
+}
+
+.metric-strip-neutral {
+    -fx-border-color: -cpr-border-control transparent -cpr-border-subtle transparent;
+}
+
+.metric-value {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 25px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text;
+}
+
+.metric-tail {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 13px;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.inline-metric {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text;
+}
+
+.panel {
+    -fx-background-color: -cpr-surface;
+    -fx-border-color: -cpr-border-subtle;
+    -fx-border-width: 1px;
+    -fx-padding: 18px;
+}
+
+.panel-header-rule {
+    -fx-border-color: transparent transparent -cpr-accent transparent;
+    -fx-border-width: 0 0 2px 0;
+    -fx-padding: 0 0 8px 0;
+}
+
+/* ---------- Characteristics 5x2 grid (flat inside panel, no double border soup) ---------- */
+.stat-cell {
+    -fx-background-color: -cpr-surface-input;
+    -fx-border-color: -cpr-border transparent -cpr-border transparent;
+    -fx-border-width: 1px 0 1px 0;
+    -fx-min-width: 112px;
+    -fx-padding: 10px 8px;
+}
+
+.stat-cell:hover {
+    -fx-border-color: -cpr-accent transparent -cpr-accent transparent;
+}
+
+.stat-code {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 17px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-accent-text;
+}
+
+.stat-name {
+    -fx-font-size: 12px;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.stat-cell .spinner {
+    -fx-max-width: 92px;
+}
+
+.stat-cell .spinner .text-field {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 18px;
+    -fx-font-weight: 700;
+    -fx-alignment: center;
+}
+
+/* ---------- Catalog details dossier ---------- */
+.details-scroll,
+.details-scroll > .viewport {
+    -fx-background-color: -cpr-surface;
+}
+
+.details-pane {
+    -fx-background-color: -cpr-surface;
+    -fx-padding: 20px;
+}
+
+.details-title {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 22px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text;
+}
+
+.details-stats {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -cpr-accent-text;
+}
+
+.details-text {
+    -fx-font-size: 13px;
+    -fx-line-spacing: 4px;
+    -fx-text-fill: -cpr-text-secondary;
+}
+
+/* ---------- Buttons ---------- */
+.primary-button,
+.dice-button,
+.dice-button-secondary,
+.quiet-button,
+.theme-toggle,
+.danger-button,
+.table-action {
+    -fx-background-radius: 2px;
+    -fx-border-radius: 2px;
+    -fx-cursor: hand;
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-padding: 7px 14px;
+    -fx-min-height: 34px;
+}
+
+.primary-button,
+.dice-button {
+    -fx-background-color: -cpr-accent-btn;
+    -fx-border-color: -cpr-accent-btn;
+    -fx-border-width: 1px;
+    -fx-text-fill: -cpr-on-accent;
+}
+
+.primary-button:hover,
+.dice-button:hover {
+    -fx-background-color: -cpr-accent-hover;
+    -fx-border-color: -cpr-accent-hover;
+}
+
+.primary-button:pressed,
+.dice-button:pressed {
+    -fx-background-color: -cpr-accent-pressed;
+    -fx-border-color: -cpr-accent-pressed;
+}
+
+.primary-button:focused,
+.dice-button:focused {
+    -fx-border-color: -cpr-text;
+    -fx-border-width: 2px;
+}
+
+.theme-combo {
+    -fx-background-color: -cpr-control-bg;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-pref-width: 162px;
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.theme-combo:hover {
+    -fx-border-color: -cpr-accent;
+}
+
+.theme-combo .list-cell {
+    -fx-text-fill: -cpr-text;
+    -fx-padding: 0 8px;
+}
+
+.dice-button-secondary,
+.quiet-button,
+.theme-toggle,
+.table-action {
+    -fx-background-color: -cpr-control-bg;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-text-fill: -cpr-text;
+}
+
+.dice-button-secondary:hover,
+.quiet-button:hover,
+.theme-toggle:hover,
+.table-action:hover {
+    -fx-background-color: -cpr-control-hover;
+    -fx-border-color: -cpr-accent;
+}
+
+.theme-toggle:selected {
+    -fx-background-color: -cpr-accent-soft;
+    -fx-border-color: -cpr-accent;
+    -fx-text-fill: -cpr-accent-text;
+}
+
+.dice-button-secondary:focused,
+.quiet-button:focused,
+.theme-toggle:focused,
+.table-action:focused {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+}
+
+.danger-button {
+    -fx-background-color: transparent;
+    -fx-border-color: -cpr-danger-border;
+    -fx-border-width: 1px;
+    -fx-text-fill: -cpr-danger;
+}
+
+.danger-button:hover {
+    -fx-background-color: -cpr-danger-hover-bg;
+    -fx-border-color: -cpr-accent;
+}
+
+.danger-button:focused {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+}
+
+.button:disabled,
+.toggle-button:disabled {
+    -fx-opacity: 0.48;
+    -fx-cursor: default;
+}
+
+.table-action {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-min-height: 28px;
+    -fx-padding: 4px 10px;
+}
+
+.catalog-toolbar > .text-field,
+.catalog-toolbar > .combo-box,
+.catalog-toolbar > .button,
+.skill-toolbar > .text-field,
+.skill-toolbar > .combo-box,
+.skill-toolbar > .button {
+    -fx-min-height: 36px;
+    -fx-pref-height: 36px;
+}
+
+/* ---------- Inputs, combos, spinners ---------- */
+.name-field {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 20px;
+    -fx-font-weight: 600;
+    -fx-padding: 6px 10px;
+}
+
+.text-field,
+.text-area,
+.combo-box,
+.spinner {
+    -fx-background-color: -cpr-surface-input;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-border-radius: 2px;
+    -fx-background-radius: 2px;
+    -fx-text-fill: -cpr-text;
+    -fx-prompt-text-fill: -cpr-text-prompt;
+    -fx-font-size: 13px;
+}
+
+.text-field:focused,
+.text-area:focused,
+.combo-box:focused,
+.spinner:focused {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+}
+
+.text-area .content {
+    -fx-background-color: -cpr-surface-input;
+}
+
+.combo-box {
+    -fx-cursor: hand;
+}
+
+.combo-box .list-cell,
+.spinner .text-field {
+    -fx-background-color: transparent;
+    -fx-text-fill: -cpr-text;
+}
+
+.combo-box .arrow {
+    -fx-background-color: -cpr-text-secondary;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+}
+
+.combo-box-popup .list-cell {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-text-fill: -cpr-text;
+    -fx-padding: 8px 10px;
+    -fx-cursor: hand;
+}
+
+.combo-box-popup .list-cell:hover,
+.combo-box-popup .list-cell:selected {
+    -fx-background-color: -cpr-row-selected;
+    -fx-text-fill: -cpr-text;
+}
+
+.spinner .increment-arrow-button,
+.spinner .decrement-arrow-button {
+    -fx-background-color: -cpr-control-bg;
+    -fx-border-color: transparent transparent transparent -cpr-border;
+    -fx-cursor: hand;
+}
+
+.spinner .increment-arrow-button:hover,
+.spinner .decrement-arrow-button:hover {
+    -fx-background-color: -cpr-control-hover;
+}
+
+.spinner .increment-arrow,
+.spinner .decrement-arrow {
+    -fx-background-color: -cpr-text-secondary;
+}
+
+/* ---------- Rich text editor ---------- */
+.rich-text-editor {
+    -fx-background-color: -cpr-surface-input;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-border-radius: 2px;
+    -fx-background-radius: 2px;
+}
+
+.rich-text-editor:focused {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+}
+
+.rich-text-editor .top-toolbar,
+.rich-text-editor .bottom-toolbar {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-border-color: transparent transparent -cpr-border transparent;
+    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 5px 6px;
+}
+
+.rich-text-editor .bottom-toolbar {
+    -fx-border-color: -cpr-border transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.rich-text-editor .button,
+.rich-text-editor .toggle-button,
+.rich-text-editor .combo-box-base {
+    /* JavaFX HTMLEditor ships dark raster toolbar icons; keep controls light enough to read them. */
+    -fx-background-color: #d6d1cb;
+    -fx-border-color: #9e968e;
+    -fx-text-fill: #141416;
+    -fx-background-radius: 2px;
+    -fx-border-radius: 2px;
+    -fx-cursor: hand;
+}
+
+.rich-text-editor .combo-box-base .list-cell {
+    -fx-text-fill: #141416;
+}
+
+.rich-text-editor .button:hover,
+.rich-text-editor .toggle-button:hover,
+.rich-text-editor .combo-box-base:hover,
+.rich-text-editor .toggle-button:selected {
+    -fx-background-color: #ffffff;
+    -fx-border-color: -cpr-accent;
+}
+
+.rich-text-editor .web-view {
+    -fx-background-color: -cpr-surface-input;
+}
+
+/* ---------- Progress bars ---------- */
+.progress-bar {
+    -fx-accent: -cpr-accent;
+    -fx-pref-height: 7px;
+}
+
+.progress-bar > .track {
+    -fx-background-color: -cpr-track;
+    -fx-background-radius: 0;
+}
+
+.progress-bar > .bar {
+    -fx-background-color: -cpr-accent;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+}
+
+.separator .line {
+    -fx-border-color: -cpr-divider;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.split-pane {
+    -fx-background-color: -cpr-bg;
+    -fx-padding: 0;
+}
+
+.split-pane-divider {
+    -fx-background-color: -cpr-border-subtle;
+    -fx-padding: 0 2px 0 2px;
+    -fx-cursor: h-resize;
+}
+
+.split-pane-divider:hover {
+    -fx-background-color: -cpr-accent;
+}
+
+/* ---------- Tabs ---------- */
+.tab-pane > .tab-header-area {
+    -fx-padding: 0 20px 0 20px;
+    -fx-background-color: -cpr-bg-bar;
+}
+
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: -cpr-bg-bar;
+    -fx-border-color: transparent transparent -cpr-border-subtle transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-padding: 11px 14px 9px 14px;
+    -fx-cursor: hand;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 3px 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: -cpr-surface;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 14px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:hover .tab-label {
+    -fx-text-fill: -cpr-text;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-border-color: transparent transparent -cpr-accent transparent;
+    -fx-border-width: 0 0 3px 0;
+    -fx-background-color: -cpr-bg;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: -cpr-text;
+}
+
+.tab-pane:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 1px;
+    -fx-border-style: solid;
+}
+
+/* ---------- Tables and lists ---------- */
+.table-view,
+.list-view {
+    -fx-background-color: -cpr-row-even;
+    -fx-border-color: -cpr-border;
+    -fx-border-width: 1px;
+    -fx-background-insets: 0;
+    -fx-table-cell-border-color: -cpr-border-subtle;
+}
+
+.table-view:focused,
+.list-view:focused {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 1px;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: -cpr-table-hdr-bg;
+    -fx-border-color: transparent transparent -cpr-table-hdr-rule transparent;
+    -fx-border-width: 0 0 2px 0;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-size: 38px;
+}
+
+.table-view .column-header .label {
+    -fx-alignment: center-left;
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -cpr-table-hdr-fg;
+}
+
+.table-row-cell,
+.list-cell {
+    -fx-background-color: -cpr-row-even;
+    -fx-text-fill: -cpr-text;
+}
+
+.table-row-cell:odd,
+.list-cell:odd {
+    -fx-background-color: -cpr-row-odd;
+}
+
+.table-row-cell:hover,
+.list-cell:hover {
+    -fx-background-color: -cpr-row-hover;
+}
+
+.table-row-cell:selected,
+.list-cell:selected {
+    -fx-background-color: -cpr-row-selected;
+    -fx-text-fill: -cpr-text;
+}
+
+.table-cell {
+    -fx-text-fill: -cpr-text;
+    -fx-font-size: 13px;
+    -fx-padding: 8px 10px;
+    -fx-border-color: transparent -cpr-border-subtle transparent transparent;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: -cpr-text;
+}
+
+.num-cell {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 13px;
+    -fx-alignment: center-right;
+}
+
+.list-view .list-cell {
+    -fx-padding: 11px 12px;
+    -fx-border-color: transparent transparent -cpr-border-subtle transparent;
+    -fx-cursor: hand;
+}
+
+.character-list .list-cell {
+    -fx-font-weight: 600;
+    -fx-font-size: 13px;
+}
+
+.character-list .list-cell:selected {
+    -fx-border-color: transparent transparent -cpr-border-subtle -cpr-accent;
+    -fx-border-width: 0 0 1px 3px;
+}
+
+/* ---------- Empty / placeholder states ---------- */
+.table-view .placeholder .label,
+.list-view .placeholder .label {
+    -fx-font-size: 13px;
+    -fx-text-fill: -cpr-text-muted;
+    -fx-padding: 18px;
+}
+
+/* ---------- Checkboxes ---------- */
+.check-box {
+    -fx-text-fill: -cpr-text-secondary;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+
+.check-box .box {
+    -fx-background-color: -cpr-surface-input;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-radius: 2px;
+    -fx-background-radius: 2px;
+}
+
+.check-box:focused .box {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+}
+
+.check-box:selected .box {
+    -fx-background-color: -cpr-accent-btn;
+    -fx-border-color: -cpr-accent-btn;
+}
+
+.check-box:selected .mark {
+    -fx-background-color: -cpr-on-accent;
+}
+
+/* ---------- Scrollbars ---------- */
+.scroll-bar {
+    -fx-background-color: -cpr-bg;
+}
+
+.scroll-bar .track {
+    -fx-background-color: -cpr-bg;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: -cpr-border-control;
+    -fx-background-radius: 0;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: -cpr-accent;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 2px;
+}
+
+/* ---------- Dice overlay (single elevated surface) ---------- */
+.dice-overlay-card {
+    -fx-background-color: -cpr-surface;
+    -fx-border-color: -cpr-accent -cpr-border-control -cpr-border-control -cpr-accent;
+    -fx-border-width: 3px 1px 1px 3px;
+    -fx-min-width: 320px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 26, 0.14, 0, 10);
+}
+
+.dice-roll-title {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 20px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text;
+    -fx-alignment: center;
+}
+
+.dice-roll-breakdown {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: -cpr-text-secondary;
+}
+
+.dice-total-caption {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text-muted;
+}
+
+.dice-total {
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 36px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-accent-text;
+}
+
+.die-result-badge {
+    -fx-min-width: 36px;
+    -fx-min-height: 36px;
+    -fx-alignment: center;
+    -fx-background-color: -cpr-bg-bar;
+    -fx-background-radius: 2px;
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 2px;
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 18px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-text;
+}
+
+.die-sign-badge {
+    -fx-min-width: 24px;
+    -fx-min-height: 24px;
+    -fx-alignment: center;
+    -fx-background-color: -cpr-accent-btn;
+    -fx-background-radius: 2px;
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-on-accent;
+}
+
+/* ---------- Ready classes for specialized / repeatable skills (Codex handoff) ---------- */
+.skill-toolbar,
+.skill-add-bar {
+    -fx-spacing: 10px;
+    -fx-alignment: center-left;
+}
+
+.skill-add-bar {
+    -fx-background-color: -cpr-surface;
+    -fx-border-color: -cpr-border-subtle;
+    -fx-border-width: 1px;
+    -fx-padding: 10px 12px;
+}
+
+.skill-group-header {
+    -fx-font-family: "Oswald", "Arial Narrow", "Segoe UI";
+    -fx-font-size: 14px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-table-hdr-fg;
+    -fx-background-color: -cpr-table-hdr-bg;
+    -fx-border-color: transparent transparent -cpr-accent transparent;
+    -fx-border-width: 0 0 2px 0;
+    -fx-padding: 6px 10px;
+}
+
+.skill-specialization-row {
+    -fx-border-color: transparent transparent -cpr-border-subtle -cpr-accent;
+    -fx-border-width: 0 0 1px 3px;
+}
+
+.skill-specialization-row .table-cell:first-child {
+    -fx-padding: 8px 10px 8px 18px;
+}
+
+.skill-multiplier-badge {
+    -fx-background-color: -cpr-accent-soft;
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 1px;
+    -fx-background-radius: 2px;
+    -fx-border-radius: 2px;
+    -fx-padding: 1px 5px;
+    -fx-font-family: "IBM Plex Mono", "Consolas";
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: -cpr-accent-text;
+}
+
+.danger-button.skill-remove-button,
+.skill-remove-button {
+    -fx-min-width: 32px;
+    -fx-pref-width: 32px;
+    -fx-max-width: 32px;
+    -fx-min-height: 32px;
+    -fx-pref-height: 32px;
+    -fx-padding: 0;
+    -fx-alignment: center;
+    -fx-text-overrun: clip;
+    -fx-font-family: "IBM Plex Sans", "Segoe UI";
+    -fx-font-size: 16px;
+    -fx-font-weight: 700;
+}
+
+.skill-chip {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-background-radius: 2px;
+    -fx-border-radius: 2px;
+    -fx-padding: 3px 8px;
+    -fx-font-size: 12px;
+    -fx-text-fill: -cpr-text;
+}
+
+/* ---------- Storage footer & tooltips ---------- */
+.storage-note {
+    -fx-background-color: -cpr-surface;
+    -fx-border-color: -cpr-border-subtle;
+    -fx-border-width: 1px;
+    -fx-padding: 10px 12px;
+}
+
+.tooltip {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 1px;
+    -fx-text-fill: -cpr-text;
+    -fx-font-size: 12px;
+    -fx-padding: 6px 10px;
+}

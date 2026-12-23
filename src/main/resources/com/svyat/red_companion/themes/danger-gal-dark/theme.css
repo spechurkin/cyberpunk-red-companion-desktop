@@ -1,0 +1,50 @@
+/* 5. Danger Gal Dark: charcoal #202020/#2c2c2c surfaces with sakura pink #dc80b4 accents. */
+.root {
+    -cpr-bg: #202020;
+    -cpr-bg-bar: #1a1a1a;
+    -cpr-rail: #242224;
+    -cpr-surface: #2c2c2c;
+    -cpr-surface-elev: #343033;
+    -cpr-surface-input: #1b191b;
+    -cpr-row-even: #252425;
+    -cpr-row-odd: #2f2b2e;
+    -cpr-row-hover: #3b2a34;
+    -cpr-row-selected: #422536;
+    -cpr-table-hdr-bg: #171617;
+    -cpr-table-hdr-fg: #f5f5f5;
+    -cpr-table-hdr-rule: #dc80b4;
+
+    -cpr-text: #f5f5f5;
+    -cpr-text-secondary: #dfd7dc;
+    -cpr-text-muted: #b8b0b6;
+    -cpr-text-prompt: #9d949b;
+
+    -cpr-accent: #dc80b4;
+    -cpr-accent-btn: #dc80b4;
+    -cpr-accent-hover: #ee9cc9;
+    -cpr-accent-pressed: #c2649a;
+    -cpr-accent-text: #ee9cc9;
+    -cpr-accent-soft: #3d2433;
+    -cpr-on-accent: #141013;
+
+    -cpr-border: #524a50;
+    -cpr-border-control: #897f86;
+    -cpr-border-subtle: #3d363b;
+    -cpr-divider: #473f45;
+
+    -cpr-good: #78e3b2;
+    -cpr-warning: #f2c94c;
+    -cpr-danger: #ff8a9e;
+    -cpr-danger-border: #cf5e74;
+    -cpr-danger-hover-bg: #402029;
+
+    -cpr-control-bg: #322e31;
+    -cpr-control-hover: #40383e;
+    -cpr-track: #171617;
+}
+
+.die-result-badge {
+    -fx-background-color: #171416;
+    -fx-text-fill: #f5f5f5;
+    -fx-border-color: #dc80b4;
+}

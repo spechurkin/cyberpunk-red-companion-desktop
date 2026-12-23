@@ -1,0 +1,55 @@
+/* 4. Danger Gal Light: off-white canvas, deep navy #383450 primary, periwinkle #8488bc secondary. */
+.root {
+    -cpr-bg: #f4f4f4;
+    -cpr-bg-bar: #ffffff;
+    -cpr-rail: #ececef;
+    -cpr-surface: #ffffff;
+    -cpr-surface-elev: #f5f5f9;
+    -cpr-surface-input: #ffffff;
+    -cpr-row-even: #ffffff;
+    -cpr-row-odd: #efeff5;
+    -cpr-row-hover: #e2e3f0;
+    -cpr-row-selected: #d8d9eb;
+    -cpr-table-hdr-bg: #383450;
+    -cpr-table-hdr-fg: #ffffff;
+    -cpr-table-hdr-rule: #8488bc;
+
+    -cpr-text: #141416;
+    -cpr-text-secondary: #393644;
+    -cpr-text-muted: #535060;
+    -cpr-text-prompt: #676373;
+
+    -cpr-accent: #8488bc;
+    -cpr-accent-btn: #383450;
+    -cpr-accent-hover: #28253a;
+    -cpr-accent-pressed: #1d1a2a;
+    -cpr-accent-text: #383450;
+    -cpr-accent-soft: #e6e7f4;
+    -cpr-on-accent: #ffffff;
+
+    -cpr-border: #b8b6c4;
+    -cpr-border-control: #787588;
+    -cpr-border-subtle: #d4d3dd;
+    -cpr-divider: #cac9d4;
+
+    -cpr-good: #146c43;
+    -cpr-warning: #8a5a00;
+    -cpr-danger: #b42f1e;
+    -cpr-danger-border: #b42f1e;
+    -cpr-danger-hover-bg: #fde8e5;
+
+    -cpr-control-bg: #ffffff;
+    -cpr-control-hover: #e8e8f3;
+    -cpr-track: #dcdce4;
+}
+
+.dice-overlay-card {
+    -fx-border-color: #383450 #787588 #787588 #8488bc;
+    -fx-effect: dropshadow(gaussian, rgba(56, 52, 80, 0.28), 22, 0.12, 0, 8);
+}
+
+.die-result-badge {
+    -fx-background-color: #383450;
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #8488bc;
+}

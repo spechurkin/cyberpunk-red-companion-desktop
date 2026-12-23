@@ -1,4 +1,5 @@
 module ru.cyberpunkred.companion {
+    requires java.prefs;
     requires java.xml;
     requires javafx.controls;
     requires javafx.fxml;

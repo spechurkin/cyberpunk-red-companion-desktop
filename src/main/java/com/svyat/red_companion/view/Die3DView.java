@@ -14,7 +14,7 @@ import javafx.scene.transform.Rotate;
 import javafx.util.Duration;
 
 public final class Die3DView extends StackPane {
-    private static final double VIEW_SIZE = 84;
+    private static final double VIEW_SIZE = 96;
 
     public Die3DView(RolledDie die, int index) {
         setAlignment(Pos.CENTER);
@@ -29,11 +29,11 @@ public final class Die3DView extends StackPane {
         dieModel.setDepthTest(DepthTest.ENABLE);
 
         var sceneRoot = new Group(dieModel);
-        sceneRoot.getChildren().add(new AmbientLight(Color.color(0.46, 0.52, 0.57)));
-        var keyLight = new PointLight(Color.WHITE);
-        keyLight.setTranslateX(12);
+        sceneRoot.getChildren().add(new AmbientLight(Color.color(0.42, 0.40, 0.40)));
+        var keyLight = new PointLight(Color.web("#fff6f4"));
+        keyLight.setTranslateX(14);
         keyLight.setTranslateY(-28);
-        keyLight.setTranslateZ(-75);
+        keyLight.setTranslateZ(-80);
         sceneRoot.getChildren().add(keyLight);
 
         var subScene = new SubScene(sceneRoot, VIEW_SIZE, VIEW_SIZE, true, SceneAntialiasing.BALANCED);
@@ -43,7 +43,7 @@ public final class Die3DView extends StackPane {
         camera.setFarClip(1_000);
         camera.setTranslateX(VIEW_SIZE / 2);
         camera.setTranslateY(VIEW_SIZE / 2);
-        camera.setTranslateZ(-175);
+        camera.setTranslateZ(-192);
         subScene.setCamera(camera);
 
         var valueLabel = new Label(Integer.toString(die.value()));
@@ -52,7 +52,7 @@ public final class Die3DView extends StackPane {
 
         getChildren().addAll(subScene, valueLabel);
         if (die.sign() < 0) {
-            var signLabel = new Label("−");
+            var signLabel = new Label("-");
             signLabel.getStyleClass().add("die-sign-badge");
             StackPane.setAlignment(signLabel, Pos.TOP_LEFT);
             getChildren().add(signLabel);
@@ -62,30 +62,31 @@ public final class Die3DView extends StackPane {
     }
 
     private static Group createD6() {
-        var material = material("#00dff8");
-        var solid = new Box(46, 46, 46);
-        solid.setMaterial(material);
+        var mode = ThemeService.activeMode();
+        var solid = new Box(44, 44, 44);
+        solid.setMaterial(material(mode.d6Fill(), "#ffffff", 42));
 
-        var outline = new Box(46.5, 46.5, 46.5);
-        outline.setMaterial(new PhongMaterial(Color.web("#d9fbff")));
+        var outline = new Box(44.6, 44.6, 44.6);
+        outline.setMaterial(new PhongMaterial(Color.web(mode.d6Edge())));
         outline.setDrawMode(DrawMode.LINE);
         outline.setCullFace(CullFace.NONE);
         return new Group(solid, outline);
     }
 
     private static Group createD10() {
+        var mode = ThemeService.activeMode();
         TriangleMesh mesh = d10Mesh();
         var solid = new MeshView(mesh);
-        solid.setMaterial(material("#f5e82f"));
+        solid.setMaterial(material(mode.d10Fill(), "#ffffff", 56));
         solid.setCullFace(CullFace.NONE);
 
         var outline = new MeshView(mesh);
-        outline.setMaterial(new PhongMaterial(Color.web("#fffbd0")));
+        outline.setMaterial(new PhongMaterial(Color.web(mode.d10Edge())));
         outline.setDrawMode(DrawMode.LINE);
         outline.setCullFace(CullFace.NONE);
-        outline.setScaleX(1.006);
-        outline.setScaleY(1.006);
-        outline.setScaleZ(1.006);
+        outline.setScaleX(1.012);
+        outline.setScaleY(1.012);
+        outline.setScaleZ(1.012);
         return new Group(solid, outline);
     }
 
@@ -125,10 +126,10 @@ public final class Die3DView extends StackPane {
         return mesh;
     }
 
-    private static PhongMaterial material(String color) {
-        var material = new PhongMaterial(Color.web(color));
-        material.setSpecularColor(Color.WHITE);
-        material.setSpecularPower(72);
+    private static PhongMaterial material(String baseColor, String specularColor, double specularPower) {
+        var material = new PhongMaterial(Color.web(baseColor));
+        material.setSpecularColor(Color.web(specularColor));
+        material.setSpecularPower(specularPower);
         return material;
     }
 
@@ -143,17 +144,17 @@ public final class Die3DView extends StackPane {
                         new KeyValue(rotateX.angleProperty(), -18),
                         new KeyValue(rotateY.angleProperty(), 22),
                         new KeyValue(rotateZ.angleProperty(), 0),
-                        new KeyValue(die.scaleXProperty(), 0.72),
-                        new KeyValue(die.scaleYProperty(), 0.72),
-                        new KeyValue(die.scaleZProperty(), 0.72),
+                        new KeyValue(die.scaleXProperty(), 0.78),
+                        new KeyValue(die.scaleYProperty(), 0.78),
+                        new KeyValue(die.scaleZProperty(), 0.78),
                         new KeyValue(valueLabel.opacityProperty(), 0)
                 ),
-                new KeyFrame(Duration.millis(720),
+                new KeyFrame(Duration.millis(520),
                         new KeyValue(valueLabel.opacityProperty(), 0)
                 ),
-                new KeyFrame(Duration.millis(920),
-                        new KeyValue(rotateX.angleProperty(), 720 + result * 23, Interpolator.EASE_OUT),
-                        new KeyValue(rotateY.angleProperty(), 900 + result * 31, Interpolator.EASE_OUT),
+                new KeyFrame(Duration.millis(680),
+                        new KeyValue(rotateX.angleProperty(), 540 + result * 23, Interpolator.EASE_OUT),
+                        new KeyValue(rotateY.angleProperty(), 720 + result * 31, Interpolator.EASE_OUT),
                         new KeyValue(rotateZ.angleProperty(), 360 + result * 17, Interpolator.EASE_OUT),
                         new KeyValue(die.scaleXProperty(), 1, Interpolator.EASE_OUT),
                         new KeyValue(die.scaleYProperty(), 1, Interpolator.EASE_OUT),
@@ -161,7 +162,7 @@ public final class Die3DView extends StackPane {
                         new KeyValue(valueLabel.opacityProperty(), 1, Interpolator.EASE_OUT)
                 )
         );
-        var delay = new PauseTransition(Duration.millis(index * 55L));
+        var delay = new PauseTransition(Duration.millis(index * 45L));
         new SequentialTransition(delay, timeline).play();
     }
 }

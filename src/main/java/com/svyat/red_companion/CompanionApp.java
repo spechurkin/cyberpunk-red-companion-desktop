@@ -1,5 +1,7 @@
 package com.svyat.red_companion;
 
+import com.svyat.red_companion.view.ThemeService;
+import com.svyat.red_companion.view.ThemeService.ThemeMode;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -16,6 +18,7 @@ public final class CompanionApp extends Application {
 
     @Override
     public void start(Stage stage) throws IOException {
+        ThemeService.loadFonts();
         var resources = ResourceBundle.getBundle("com.svyat.red_companion.messages");
         var loader = new FXMLLoader(
                 CompanionApp.class.getResource("main-view.fxml"),
@@ -23,7 +26,8 @@ public final class CompanionApp extends Application {
         );
         Parent root = loader.load();
         Scene scene = new Scene(root, 1420, 900);
-        scene.getStylesheets().add(CompanionApp.class.getResource("theme.css").toExternalForm());
+        ThemeService.apply(scene, ThemeService.loadSavedMode());
+        ThemeService.applyIcons(stage);
 
         stage.setTitle(resources.getString("app.title"));
         stage.setMinWidth(1120);
