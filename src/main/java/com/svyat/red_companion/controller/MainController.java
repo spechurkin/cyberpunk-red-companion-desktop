@@ -9,6 +9,7 @@ import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.collections.FXCollections;
@@ -56,6 +57,7 @@ public final class MainController implements Initializable {
             "Рокер", "Соло", "Нетраннер", "Техник", "Медтех",
             "Медиа", "Правоохранитель", "Корпорат", "Кочевник", "Фиксер"
     );
+    private ResourceBundle resources;
     private final CharacterStore store = new CharacterStore();
     private final ObservableList<CharacterData> characters = FXCollections.observableArrayList();
     private final ObservableList<SkillRow> skills = FXCollections.observableArrayList();
@@ -150,7 +152,7 @@ public final class MainController implements Initializable {
     @FXML
     private TableView<SkillRow> skillTable;
     @FXML
-    private TableColumn<SkillRow, String> skillNameColumn;
+    private TableColumn<SkillRow, SkillDefinition> skillNameColumn;
     @FXML
     private TableColumn<SkillRow, String> skillGroupColumn;
     @FXML
@@ -321,6 +323,7 @@ public final class MainController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        this.resources = resources;
         setupControls();
         setupTables();
         setupFilters();
@@ -360,9 +363,16 @@ public final class MainController implements Initializable {
     }
 
     private void setupTables() {
-        skillNameColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(
-                data.getValue().definition().name() + (data.getValue().definition().multiplier() == 2 ? "  ×2" : "")
-        ));
+        skillNameColumn.setCellValueFactory(data -> new ReadOnlyObjectWrapper<>(data.getValue().definition()));
+        skillNameColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(SkillDefinition definition, boolean empty) {
+                super.updateItem(definition, empty);
+                setText(empty || definition == null
+                        ? null
+                        : definition.name() + (definition.multiplier() == 2 ? "  ×2" : ""));
+            }
+        });
         skillGroupColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().group()));
         skillStatColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().stat()));
         skillLevelColumn.setCellValueFactory(data -> data.getValue().levelProperty().asObject());
@@ -504,7 +514,11 @@ public final class MainController implements Initializable {
         filteredSkills = new FilteredList<>(skills, row -> true);
         var russianCollator = Collator.getInstance(Locale.forLanguageTag("ru"));
         skillGroupColumn.setComparator((left, right) -> russianCollator.compare(left, right));
-        skillNameColumn.setComparator((left, right) -> russianCollator.compare(left, right));
+        var ascendingSkills = SkillRepository.nameComparator(russianCollator, false);
+        var descendingSkills = SkillRepository.nameComparator(russianCollator, true);
+        skillNameColumn.setComparator((left, right) ->
+                (skillNameColumn.getSortType() == TableColumn.SortType.DESCENDING ? descendingSkills : ascendingSkills)
+                        .compare(left, right));
         cyberwareCategoryColumn.setComparator((left, right) -> russianCollator.compare(left, right));
         cyberwareNameColumn.setComparator((left, right) -> russianCollator.compare(left, right));
 
@@ -664,7 +678,8 @@ public final class MainController implements Initializable {
             restoreCyberwareCategories(loadedCharacters);
             characters.setAll(loadedCharacters);
         } catch (IllegalStateException error) {
-            showError("Файл персонажей повреждён", error.getMessage());
+            showError(message("characters.load.failed"), error.getMessage());
+            throw error;
         }
         if (characters.isEmpty()) {
             var character = newCharacter();
@@ -841,7 +856,7 @@ public final class MainController implements Initializable {
         weapons.setAll(character.getWeapons());
         inventory.setAll(character.getInventory());
         cyberware.setAll(character.getCyberware());
-        skills.setAll(SkillRepository.all().stream().map(definition ->
+        skills.setAll(SkillRepository.forCharacter(character.getSkills()).stream().map(definition ->
                 new SkillRow(definition, character.skill(definition.id()))
         ).toList());
         loading = false;
@@ -869,7 +884,6 @@ public final class MainController implements Initializable {
         currentCharacter.setArmorBody(armorBodySpinner.getValue());
         currentCharacter.setBiography(biographyEditor.getHtmlText());
         currentCharacter.setNotes(notesEditor.getHtmlText());
-        currentCharacter.getSkills().clear();
         skills.forEach(row -> currentCharacter.getSkills().put(row.definition().id(), row.level()));
         currentCharacter.getWeapons().clear();
         currentCharacter.getWeapons().addAll(weapons);
@@ -1098,7 +1112,7 @@ public final class MainController implements Initializable {
             destination = destination.resolveSibling(destination.getFileName() + ".pdf");
         }
         try {
-            pdfExportService.export(currentCharacter, destination);
+            pdfExportService.export(currentCharacter, destination, resources);
             statusLabel.setText("PDF экспортирован: " + destination.getFileName());
         } catch (IOException | RuntimeException error) {
             showError("Не удалось экспортировать PDF", error.getMessage());
@@ -1140,11 +1154,18 @@ public final class MainController implements Initializable {
 
     private void filterSkills() {
         String search = normalized(skillSearchField.getText());
+        boolean onlyBasic = onlyBasicSkillsCheck.isSelected();
+        Set<String> matchingParents = skills.stream()
+                .map(SkillRow::definition)
+                .filter(skill -> skill.id().contains(":") && normalized(skill.name()).contains(search))
+                .map(skill -> skill.id().substring(0, skill.id().indexOf(':')))
+                .collect(java.util.stream.Collectors.toSet());
         filteredSkills.setPredicate(row -> {
             boolean matchesText = search.isBlank()
                     || normalized(row.definition().name()).contains(search)
-                    || normalized(row.definition().group()).contains(search);
-            return matchesText && (!onlyBasicSkillsCheck.isSelected() || row.definition().basic());
+                    || normalized(row.definition().group()).contains(search)
+                    || (!onlyBasic && matchingParents.contains(row.definition().id()));
+            return matchesText && (!onlyBasic || row.definition().basic());
         });
     }
 
@@ -1196,20 +1217,58 @@ public final class MainController implements Initializable {
             statusLabel.setText(item.name() + " добавлено в киберимпланты");
         } else {
             var existing = inventory.stream()
-                    .filter(entry -> entry.getCatalogId().equals(item.id()))
+                    .filter(entry -> item.id().equals(entry.getCatalogId()))
                     .findFirst();
             if (existing.isPresent()) {
                 existing.get().setQuantity(existing.get().getQuantity() + 1);
                 inventoryTable.refresh();
             } else {
-                inventory.add(new OwnedItem(item));
-            }
-            if (item.category().equals("Броня") && item.stoppingPower() > 0) {
-                setSpinner(armorBodySpinner, item.stoppingPower());
+                OwnedItem owned = new OwnedItem(item);
+                if (item.isArmor() && item.stoppingPower() > 0) {
+                    CatalogItem.ArmorSlot slot = promptArmorSlot(item);
+                    applyArmorSlot(owned, slot, item.stoppingPower());
+                }
+                inventory.add(owned);
             }
             statusLabel.setText(item.name() + " добавлено в инвентарь");
         }
         requestSave("Предмет добавлен");
+    }
+
+    private CatalogItem.ArmorSlot promptArmorSlot(CatalogItem item) {
+        String none = message("armor.equip.none");
+        String head = message("armor.equip.head");
+        String body = message("armor.equip.body");
+        String both = message("armor.equip.both");
+        String defaultChoice = switch (item.defaultArmorSlot()) {
+            case HEAD -> head;
+            case BODY -> body;
+            case BOTH -> both;
+            case NONE -> none;
+        };
+        var dialog = new ChoiceDialog<>(defaultChoice, List.of(none, head, body, both));
+        dialog.setTitle(message("armor.equip.title"));
+        dialog.setHeaderText(item.name());
+        dialog.setContentText(message("armor.equip.prompt").replace("{0}", Integer.toString(item.stoppingPower())));
+        String selected = dialog.showAndWait().orElse(none);
+        if (selected.equals(head)) return CatalogItem.ArmorSlot.HEAD;
+        if (selected.equals(body)) return CatalogItem.ArmorSlot.BODY;
+        if (selected.equals(both)) return CatalogItem.ArmorSlot.BOTH;
+        return CatalogItem.ArmorSlot.NONE;
+    }
+
+    private void applyArmorSlot(OwnedItem item, CatalogItem.ArmorSlot slot, int stoppingPower) {
+        if (slot == CatalogItem.ArmorSlot.NONE || stoppingPower <= 0) {
+            item.setEquipped(false);
+            return;
+        }
+        item.setEquipped(true);
+        if (slot == CatalogItem.ArmorSlot.HEAD || slot == CatalogItem.ArmorSlot.BOTH) {
+            setSpinner(armorHeadSpinner, stoppingPower);
+        }
+        if (slot == CatalogItem.ArmorSlot.BODY || slot == CatalogItem.ArmorSlot.BOTH) {
+            setSpinner(armorBodySpinner, stoppingPower);
+        }
     }
 
     @FXML
@@ -1463,7 +1522,7 @@ public final class MainController implements Initializable {
             @Override
             protected void updateItem(Boolean value, boolean empty) {
                 super.updateItem(value, empty);
-                if (empty || getIndex() >= getTableView().getItems().size()) {
+                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
                     rowItem = null;
                     setGraphic(null);
                     return;
@@ -1473,6 +1532,10 @@ public final class MainController implements Initializable {
                 setGraphic(checkBox);
             }
         };
+    }
+
+    private String message(String key) {
+        return resources != null && resources.containsKey(key) ? resources.getString(key) : key;
     }
 
     private void showError(String title, String message) {
