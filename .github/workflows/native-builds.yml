@@ -16,21 +16,34 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Windows app image
+          - name: Windows installer
             os: windows-latest
-            profile: windows
-            artifact-name: cyberpunk-red-companion-windows
-            artifact-path: target/dist/Cyberpunk RED Companion-*-windows.zip
-          - name: macOS DMG
+            profile: windows,windows-installer
+            artifact-name: cyberpunk-red-companion-windows-x64
+            artifact-path: |
+              target/dist/*.exe
+              target/dist/*-windows.zip
+          - name: macOS DMG (Apple Silicon)
             os: macos-latest
             profile: macos
-            artifact-name: cyberpunk-red-companion-macos
+            artifact-name: cyberpunk-red-companion-macos-arm64
+            artifact-path: target/dist/*.dmg
+          - name: macOS DMG (Intel)
+            os: macos-15-intel
+            profile: macos
+            artifact-name: cyberpunk-red-companion-macos-x64
             artifact-path: target/dist/*.dmg
           - name: Debian package
             os: ubuntu-latest
             profile: debian
-            artifact-name: cyberpunk-red-companion-debian
+            artifact-name: cyberpunk-red-companion-debian-x64
             artifact-path: target/dist/*.deb
+          - name: RPM package
+            os: ubuntu-latest
+            profile: debian
+            maven-options: -Djpackage.type=rpm
+            artifact-name: cyberpunk-red-companion-rpm-x64
+            artifact-path: target/dist/*.rpm
 
     steps:
       - name: Check out repository
@@ -43,14 +56,33 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Install Debian packaging tools
+      - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes fakeroot
+          sudo apt-get install --yes fakeroot rpm
+
+      - name: Configure Windows WiX
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Get-Command wix.exe -ErrorAction SilentlyContinue) {
+            return
+          }
+          $wix3 = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset*\bin\candle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($wix3) {
+            $wix3.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            return
+          }
+          $wix4 = Get-ChildItem "$env:USERPROFILE\.dotnet\tools\wix.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($wix4) {
+            $wix4.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            return
+          }
+          throw 'WiX Toolset (3 or 4/5) was not found'
 
       - name: Build native package
-        run: mvn --batch-mode --no-transfer-progress clean verify -P${{ matrix.profile }}
+        run: mvn --batch-mode --no-transfer-progress clean verify "-P${{ matrix.profile }}" ${{ matrix.maven-options }}
 
       - name: Upload native package
         uses: actions/upload-artifact@v7
