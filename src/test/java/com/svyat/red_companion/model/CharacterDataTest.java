@@ -119,4 +119,14 @@ class CharacterDataTest {
         assertEquals(4, character.getRoles().getFirst().getRank());
         assertEquals("Техник", character.getRoles().getLast().getRole());
     }
+
+    @Test
+    void treatsNullMapValuesAsZero() {
+        var character = new CharacterData();
+        character.getStats().put("ТЕЛ", null);
+        character.getSkills().put("handgun", null);
+
+        assertEquals(0, character.stat("ТЕЛ"));
+        assertEquals(0, character.skill("handgun"));
+    }
 }

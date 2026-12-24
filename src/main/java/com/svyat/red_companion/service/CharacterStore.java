@@ -52,9 +52,13 @@ public final class CharacterStore {
     }
 
     public void save(List<CharacterData> characters) {
+        Path temporary = null;
         try {
-            Files.createDirectories(dataFile.getParent());
-            Path temporary = dataFile.resolveSibling(dataFile.getFileName() + ".tmp");
+            Path parent = dataFile.toAbsolutePath().getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            temporary = dataFile.resolveSibling(dataFile.getFileName() + ".tmp");
             try (var output = new ObjectOutputStream(Files.newOutputStream(temporary))) {
                 output.writeObject(new ArrayList<>(characters));
             }
@@ -67,7 +71,14 @@ public final class CharacterStore {
             } catch (IOException unsupportedAtomicMove) {
                 Files.move(temporary, dataFile, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException error) {
+        } catch (IOException | RuntimeException error) {
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException cleanupError) {
+                    error.addSuppressed(cleanupError);
+                }
+            }
             throw new IllegalStateException("Не удалось сохранить персонажей в " + dataFile, error);
         }
     }

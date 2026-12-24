@@ -46,11 +46,13 @@ public final class CharacterData implements Serializable {
     }
 
     public int stat(String code) {
-        return stats.getOrDefault(code, 0);
+        Integer value = stats.get(code);
+        return value == null ? 0 : value;
     }
 
     public int skill(String id) {
-        return skills.getOrDefault(id, 0);
+        Integer value = skills.get(id);
+        return value == null ? 0 : value;
     }
 
     public int maximumHp() {

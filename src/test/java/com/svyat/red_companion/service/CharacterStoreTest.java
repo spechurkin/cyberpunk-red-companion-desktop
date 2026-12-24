@@ -9,9 +9,11 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CharacterStoreTest {
@@ -73,5 +75,46 @@ class CharacterStoreTest {
         assertEquals("Маркер", restored.getName());
         assertEquals(3, restored.getQuantity());
         assertEquals("Личная заметка", restored.getNotes());
+    }
+
+    @Test
+    void savesRelativeFilenameWithoutParentDirectory() throws Exception {
+        Path relative = Path.of("cpr-store-test-" + UUID.randomUUID() + ".dat");
+        var store = new CharacterStore(relative);
+        try {
+            var character = new CharacterData();
+            character.setName("Одиночный файл");
+            store.save(List.of(character));
+            assertEquals("Одиночный файл", store.load().getFirst().getName());
+        } finally {
+            Files.deleteIfExists(relative);
+            Files.deleteIfExists(relative.resolveSibling(relative.getFileName() + ".tmp"));
+        }
+    }
+
+    @Test
+    void removesTemporaryFileWhenSaveMoveFails(@TempDir Path directory) throws Exception {
+        Path target = directory.resolve("characters.dat");
+        Files.createDirectories(target.resolve("blocker"));
+        var store = new CharacterStore(target);
+
+        assertThrows(IllegalStateException.class, () -> store.save(List.of(new CharacterData())));
+        assertFalse(Files.exists(directory.resolve("characters.dat.tmp")));
+    }
+
+    @Test
+    void migratesLegacyRoleNamesOnLoad(@TempDir Path directory) {
+        var store = new CharacterStore(directory.resolve("characters.dat"));
+        var character = new CharacterData();
+        character.setRoles(List.of(
+                new RoleEntry("Рокер", 3),
+                new RoleEntry("Правоохранитель", 2),
+                new RoleEntry("Корпорат", 4)
+        ));
+
+        store.save(List.of(character));
+        var roles = store.load().getFirst().getRoles();
+        assertEquals(List.of("Рокербой", "Законник", "Менеджер"),
+                roles.stream().map(RoleEntry::getRole).toList());
     }
 }
