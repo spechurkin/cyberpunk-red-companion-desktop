@@ -245,6 +245,10 @@
                                 </goals>
                                 <configuration>
                                     <executable>attrib</executable>
+                                    <successCodes>
+                                        <successCode>0</successCode>
+                                        <successCode>1</successCode>
+                                    </successCodes>
                                     <arguments>
                                         <argument>-R</argument>
                                         <argument>${jpackage.output}/${jpackage.name}/${jpackage.name}.exe</argument>
@@ -297,8 +301,7 @@
                                     <arguments>
                                         <argument>--create</argument>
                                         <argument>--file</argument>
-                                        <argument>${jpackage.output}/${jpackage.name}-${app.version}-windows.zip
-                                        </argument>
+                                        <argument>${jpackage.output}/${jpackage.name}-${app.version}-windows.zip</argument>
                                         <argument>-C</argument>
                                         <argument>${jpackage.output}</argument>
                                         <argument>${jpackage.name}</argument>
