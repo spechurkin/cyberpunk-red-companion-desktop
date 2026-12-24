@@ -406,5 +406,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
           else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${assets[@]}"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Release ${TAG#v}" --generate-notes "${assets[@]}"
           fi
