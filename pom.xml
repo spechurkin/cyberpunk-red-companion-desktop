@@ -250,7 +250,7 @@
                                 <configuration>
                                     <arguments combine.children="append">
                                         <argument>--icon</argument>
-                                        <argument>${project.basedir}/packaging/installer/windows-icon.ico</argument>
+                                        <argument>${project.basedir}/packaging/installer/windows/windows-icon.ico</argument>
                                     </arguments>
                                 </configuration>
                             </execution>
@@ -279,8 +279,7 @@
                                     <arguments>
                                         <argument>--create</argument>
                                         <argument>--file</argument>
-                                        <argument>${jpackage.output}/${jpackage.name}-${app.version}-windows.zip
-                                        </argument>
+                                        <argument>${jpackage.output}/${jpackage.name}-${app.version}-windows.zip</argument>
                                         <argument>-C</argument>
                                         <argument>${jpackage.output}</argument>
                                         <argument>${jpackage.name}</argument>
@@ -348,7 +347,7 @@
                                 <configuration>
                                     <arguments combine.children="append">
                                         <argument>--icon</argument>
-                                        <argument>${project.basedir}/packaging/installer/linux-icon.png</argument>
+                                        <argument>${project.basedir}/packaging/installer/linux/linux-icon.png</argument>
                                         <argument>--linux-menu-group</argument>
                                         <argument>Game;RolePlaying;</argument>
                                         <argument>--linux-shortcut</argument>
