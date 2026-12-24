@@ -17,7 +17,7 @@
     -cpr-text: #f5f5f5;
     -cpr-text-secondary: #dadada;
     -cpr-text-muted: #b0b0b4;
-    -cpr-text-prompt: #96969b;
+    -cpr-text-prompt: #9e9ea3;
 
     -cpr-accent: #64fcdc;
     -cpr-accent-btn: #64fcdc;
@@ -28,14 +28,14 @@
     -cpr-on-accent: #111414;
 
     -cpr-border: #4d4d52;
-    -cpr-border-control: #82828a;
+    -cpr-border-control: #8f8f96;
     -cpr-border-subtle: #3a3a3e;
     -cpr-divider: #424247;
 
     -cpr-good: #64fcdc;
     -cpr-warning: #f2c94c;
     -cpr-danger: #ff8585;
-    -cpr-danger-border: #cc5a5a;
+    -cpr-danger-border: #e06c6c;
     -cpr-danger-hover-bg: #402121;
 
     -cpr-control-bg: #313134;

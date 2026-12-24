@@ -58,7 +58,12 @@ public final class Die3DView extends StackPane {
             getChildren().add(signLabel);
         }
 
-        playRollAnimation(dieModel, valueLabel, die.value(), index);
+        Transition rollAnimation = playRollAnimation(dieModel, valueLabel, die.value(), index);
+        sceneProperty().addListener((observable, oldScene, newScene) -> {
+            if (oldScene != null && newScene == null) {
+                rollAnimation.stop();
+            }
+        });
     }
 
     private static Group createD6() {
@@ -133,7 +138,7 @@ public final class Die3DView extends StackPane {
         return material;
     }
 
-    private static void playRollAnimation(Group die, Label valueLabel, int result, int index) {
+    private static Transition playRollAnimation(Group die, Label valueLabel, int result, int index) {
         var rotateX = new Rotate(-18, Rotate.X_AXIS);
         var rotateY = new Rotate(22, Rotate.Y_AXIS);
         var rotateZ = new Rotate(0, Rotate.Z_AXIS);
@@ -163,6 +168,8 @@ public final class Die3DView extends StackPane {
                 )
         );
         var delay = new PauseTransition(Duration.millis(index * 45L));
-        new SequentialTransition(delay, timeline).play();
+        var transition = new SequentialTransition(delay, timeline);
+        transition.play();
+        return transition;
     }
 }

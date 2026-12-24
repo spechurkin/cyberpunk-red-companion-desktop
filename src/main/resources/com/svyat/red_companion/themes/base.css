@@ -1,6 +1,6 @@
-/* Cyberpunk RED Companion - Dark Carbon ("Найт-Сити") theme.
+/* Cyberpunk RED Companion - shared layout and control rules.
  * All surfaces, text, and borders reference semantic looked-up tokens
- * so theme-paper.css switches the full UI without duplicating rules.
+ * overridden by themes/<slug>/theme.css without duplicating rules.
  */
 .root {
     -cpr-bg: #0e0e10;
@@ -479,7 +479,10 @@
 }
 
 .button:disabled,
-.toggle-button:disabled {
+.toggle-button:disabled,
+.combo-box:disabled,
+.spinner:disabled,
+.check-box:disabled {
     -fx-opacity: 0.48;
     -fx-cursor: default;
 }
@@ -595,7 +598,9 @@
     -fx-background-radius: 2px;
 }
 
-.rich-text-editor:focused {
+.rich-text-editor:focused,
+.rich-text-editor:contains-focus {
+    -fx-background-color: -cpr-surface-input;
     -fx-border-color: -cpr-accent;
     -fx-border-width: 2px;
 }
@@ -603,6 +608,7 @@
 .rich-text-editor .top-toolbar,
 .rich-text-editor .bottom-toolbar {
     -fx-background-color: -cpr-surface-elev;
+    -fx-background-insets: 0;
     -fx-border-color: transparent transparent -cpr-border transparent;
     -fx-border-width: 0 0 1px 0;
     -fx-padding: 5px 6px;
@@ -613,32 +619,221 @@
     -fx-border-width: 1px 0 0 0;
 }
 
+.rich-text-editor .separator .line {
+    -fx-border-color: transparent -cpr-divider transparent transparent;
+    -fx-border-width: 0 1px 0 0;
+}
+
+.rich-text-editor .tool-bar-overflow-button > .arrow {
+    -fx-background-color: -cpr-text-secondary;
+    -fx-background-insets: 0;
+}
+
+.rich-text-editor .tool-bar-overflow-button:hover > .arrow,
+.rich-text-editor .tool-bar-overflow-button:focused > .arrow {
+    -fx-background-color: -cpr-accent-text;
+}
+
 .rich-text-editor .button,
 .rich-text-editor .toggle-button,
 .rich-text-editor .combo-box-base {
-    /* JavaFX HTMLEditor ships dark raster toolbar icons; keep controls light enough to read them. */
-    -fx-background-color: #d6d1cb;
-    -fx-border-color: #9e968e;
-    -fx-text-fill: #141416;
+    -fx-background-color: -cpr-control-bg;
+    -fx-background-insets: 0;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-text-fill: -cpr-text;
     -fx-background-radius: 2px;
     -fx-border-radius: 2px;
     -fx-cursor: hand;
 }
 
-.rich-text-editor .combo-box-base .list-cell {
-    -fx-text-fill: #141416;
-}
-
 .rich-text-editor .button:hover,
 .rich-text-editor .toggle-button:hover,
 .rich-text-editor .combo-box-base:hover,
-.rich-text-editor .toggle-button:selected {
-    -fx-background-color: #ffffff;
+.rich-text-editor .combo-box-base:showing {
+    -fx-background-color: -cpr-control-hover;
     -fx-border-color: -cpr-accent;
+}
+
+.rich-text-editor .toggle-button:selected,
+.rich-text-editor .button:armed {
+    -fx-background-color: -cpr-accent-soft;
+    -fx-border-color: -cpr-accent;
+    -fx-text-fill: -cpr-text;
+}
+
+.rich-text-editor .button:focused,
+.rich-text-editor .toggle-button:focused,
+.rich-text-editor .combo-box-base:focused {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 2px;
+}
+
+.rich-text-editor .button:disabled,
+.rich-text-editor .toggle-button:disabled,
+.rich-text-editor .combo-box-base:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+/* Direct child selector prevents closed-button rules from overriding popup list cells. */
+.rich-text-editor .combo-box-base > .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -cpr-text;
+    -fx-padding: 3px 6px;
+}
+
+.rich-text-editor .combo-box .arrow,
+.rich-text-editor .color-picker > .arrow-button > .arrow {
+    -fx-background-color: -cpr-text-secondary;
+    -fx-background-insets: 0;
+}
+
+.rich-text-editor .combo-box:hover .arrow,
+.rich-text-editor .color-picker:hover > .arrow-button > .arrow {
+    -fx-background-color: -cpr-text;
+}
+
+.rich-text-editor .color-picker.split-button > .color-picker-label {
+    -fx-background-color: transparent;
+    -fx-padding: 4px 5px;
+}
+
+.rich-text-editor .color-picker.split-button > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent transparent transparent -cpr-border;
+    -fx-border-width: 0 0 0 1px;
+    -fx-padding: 4px 6px;
+}
+
+.rich-text-editor .color-picker.split-button > .arrow-button:hover {
+    -fx-background-color: -cpr-control-hover;
+}
+
+.rich-text-editor .color-picker.split-button:focused > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+
+.rich-text-editor .color-picker.html-editor-foreground > .color-picker-label > .picker-color > .picker-color-rect,
+.rich-text-editor .color-picker.html-editor-background > .color-picker-label > .picker-color > .picker-color-rect {
+    -fx-stroke: -cpr-border-control;
+    -fx-stroke-width: 0.75px;
+}
+
+.rich-text-editor .combo-box-popup > .list-view {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-background-insets: 0;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+}
+
+.rich-text-editor .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-text-fill: -cpr-text;
+    -fx-padding: 6px 10px;
+    -fx-cursor: hand;
+}
+
+.rich-text-editor .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:hover {
+    -fx-background-color: -cpr-row-hover;
+    -fx-text-fill: -cpr-text;
+}
+
+.rich-text-editor .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected,
+.rich-text-editor .combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected:hover {
+    -fx-background-color: -cpr-row-selected;
+    -fx-text-fill: -cpr-text;
 }
 
 .rich-text-editor .web-view {
     -fx-background-color: -cpr-surface-input;
+}
+
+/* Bundled light monochrome icons replace Modena dark raster glyphs in dark themes. */
+.theme-dark .rich-text-editor .html-editor-cut { -fx-graphic: url("icons/html-editor-cut-white.png"); }
+.theme-dark .rich-text-editor .html-editor-copy { -fx-graphic: url("icons/html-editor-copy-white.png"); }
+.theme-dark .rich-text-editor .html-editor-paste { -fx-graphic: url("icons/html-editor-paste-white.png"); }
+.theme-dark .rich-text-editor .html-editor-align-left { -fx-graphic: url("icons/html-editor-align-left-white.png"); }
+.theme-dark .rich-text-editor .html-editor-align-center { -fx-graphic: url("icons/html-editor-align-center-white.png"); }
+.theme-dark .rich-text-editor .html-editor-align-right { -fx-graphic: url("icons/html-editor-align-right-white.png"); }
+.theme-dark .rich-text-editor .html-editor-align-justify { -fx-graphic: url("icons/html-editor-align-justify-white.png"); }
+.theme-dark .rich-text-editor .html-editor-outdent { -fx-graphic: url("icons/html-editor-outdent-white.png"); }
+.theme-dark .rich-text-editor .html-editor-indent { -fx-graphic: url("icons/html-editor-indent-white.png"); }
+.theme-dark .rich-text-editor .html-editor-bullets { -fx-graphic: url("icons/html-editor-bullets-white.png"); }
+.theme-dark .rich-text-editor .html-editor-numbers { -fx-graphic: url("icons/html-editor-numbers-white.png"); }
+.theme-dark .rich-text-editor .html-editor-foreground { -fx-graphic: url("icons/html-editor-text-color-white.png"); }
+.theme-dark .rich-text-editor .html-editor-background { -fx-graphic: url("icons/html-editor-background-color-white.png"); }
+.theme-dark .rich-text-editor .html-editor-bold { -fx-graphic: url("icons/html-editor-bold-white.png"); }
+.theme-dark .rich-text-editor .html-editor-italic { -fx-graphic: url("icons/html-editor-italic-white.png"); }
+.theme-dark .rich-text-editor .html-editor-underline { -fx-graphic: url("icons/html-editor-underline-white.png"); }
+.theme-dark .rich-text-editor .html-editor-strike { -fx-graphic: url("icons/html-editor-strike-white.png"); }
+.theme-dark .rich-text-editor .html-editor-hr { -fx-graphic: url("icons/html-editor-hr-white.png"); }
+
+/* ---------- Color picker palette and context menus ---------- */
+.color-palette {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2px;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-border-radius: 2px;
+}
+
+.color-palette .label {
+    -fx-text-fill: -cpr-text-secondary;
+}
+
+.color-palette .separator .line {
+    -fx-border-color: -cpr-divider transparent transparent transparent;
+}
+
+.color-palette .hyperlink,
+.color-palette .hyperlink:visited {
+    -fx-text-fill: -cpr-accent-text;
+    -fx-border-color: transparent;
+}
+
+.color-palette .hyperlink:hover,
+.color-palette .hyperlink:hover:visited {
+    -fx-text-fill: -cpr-text;
+}
+
+.color-palette .hyperlink:focused {
+    -fx-border-color: -cpr-accent;
+    -fx-border-width: 1px;
+}
+
+.color-palette-region > .color-square.hover-square {
+    -fx-background-color: -cpr-text;
+    -fx-border-color: -cpr-accent;
+}
+
+.context-menu {
+    -fx-background-color: -cpr-surface-elev;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2px;
+    -fx-border-color: -cpr-border-control;
+    -fx-border-width: 1px;
+    -fx-border-radius: 2px;
+}
+
+.context-menu .menu-item .label {
+    -fx-text-fill: -cpr-text;
+}
+
+.context-menu .menu-item:focused {
+    -fx-background-color: -cpr-row-selected;
+}
+
+.context-menu .menu-item:focused .label {
+    -fx-text-fill: -cpr-text;
+}
+
+.context-menu .separator:horizontal .line {
+    -fx-border-color: -cpr-divider transparent transparent transparent;
 }
 
 /* ---------- Progress bars ---------- */
@@ -756,6 +951,19 @@
 .table-view .filler {
     -fx-background-color: transparent;
     -fx-size: 38px;
+}
+
+.table-view .column-header:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-cursor: hand;
+}
+
+.table-view .column-header .arrow {
+    -fx-background-color: -cpr-table-hdr-fg;
+}
+
+.table-view .column-header .sort-order-dot {
+    -fx-background-color: -cpr-table-hdr-rule;
 }
 
 .table-view .column-header .label {
@@ -946,7 +1154,7 @@
     -fx-text-fill: -cpr-on-accent;
 }
 
-/* ---------- Ready classes for specialized / repeatable skills (Codex handoff) ---------- */
+/* ---------- Specialized / repeatable skills ---------- */
 .skill-toolbar,
 .skill-add-bar {
     -fx-spacing: 10px;
@@ -978,21 +1186,37 @@
     -fx-font-weight: 700;
     -fx-text-fill: -cpr-table-hdr-fg;
     -fx-background-color: -cpr-table-hdr-bg;
-    -fx-border-color: transparent transparent -cpr-accent-btn transparent;
+    -fx-border-color: transparent transparent -cpr-table-hdr-rule transparent;
     -fx-border-width: 0 0 2px 0;
     -fx-padding: 6px 10px;
 }
 
-/* Uses -cpr-accent-btn so Danger Gal Light keeps >=3:1 non-text contrast on every row surface. */
-.skill-specialization-row,
-.skill-specialization-row:selected {
-    -fx-border-color: transparent transparent -cpr-border-subtle -cpr-accent-btn;
-    -fx-border-width: 0 0 1px 3px;
+/* Uniform row/cell geometry across parent, regular, default, and removable skill rows. */
+.skill-table .table-cell {
+    -fx-padding: 0 10px;
+    -fx-border-color: transparent -cpr-border-subtle transparent transparent;
+    -fx-border-width: 0 1px 0 0;
+    -fx-alignment: center-left;
 }
 
-/* Applied directly on the name TableCell because JavaFX CSS ignores :first-child. */
-.skill-name-cell-specialized {
-    -fx-padding: 8px 10px 8px 18px;
+.skill-table .num-cell {
+    -fx-alignment: center-right;
+}
+
+.skill-basic-row .skill-name-label {
+    -fx-font-weight: 700;
+}
+
+.skill-cell-inactive {
+    -fx-text-fill: -cpr-text-muted;
+}
+
+/* Uses -cpr-accent-btn so Danger Gal Light keeps >=3:1 non-text contrast on every row surface. */
+/* Applied directly on the name TableCell so the 3px stripe never shifts columns in the TableRow. */
+.skill-table .skill-name-cell-specialized {
+    -fx-padding: 0 10px 0 19px;
+    -fx-border-color: transparent -cpr-border-subtle transparent -cpr-accent-btn;
+    -fx-border-width: 0 1px 0 3px;
 }
 
 .skill-name-cell-content {
@@ -1017,9 +1241,9 @@
     -fx-text-fill: -cpr-accent-text;
 }
 
-.skill-remove-cell {
+.skill-table .skill-remove-cell {
     -fx-alignment: center;
-    -fx-padding: 4px 8px;
+    -fx-padding: 0 8px;
 }
 
 .danger-button.skill-remove-button,

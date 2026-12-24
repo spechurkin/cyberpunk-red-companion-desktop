@@ -12,14 +12,14 @@
     -cpr-row-selected: #d8d9eb;
     -cpr-table-hdr-bg: #383450;
     -cpr-table-hdr-fg: #ffffff;
-    -cpr-table-hdr-rule: #8488bc;
+    -cpr-table-hdr-rule: #9ca0d4;
 
     -cpr-text: #141416;
     -cpr-text-secondary: #393644;
     -cpr-text-muted: #535060;
     -cpr-text-prompt: #676373;
 
-    -cpr-accent: #8488bc;
+    -cpr-accent: #565a90;
     -cpr-accent-btn: #383450;
     -cpr-accent-hover: #28253a;
     -cpr-accent-pressed: #1d1a2a;
@@ -33,9 +33,9 @@
     -cpr-divider: #cac9d4;
 
     -cpr-good: #146c43;
-    -cpr-warning: #8a5a00;
-    -cpr-danger: #b42f1e;
-    -cpr-danger-border: #b42f1e;
+    -cpr-warning: #7a4f00;
+    -cpr-danger: #a62818;
+    -cpr-danger-border: #a62818;
     -cpr-danger-hover-bg: #fde8e5;
 
     -cpr-control-bg: #ffffff;
@@ -44,7 +44,7 @@
 }
 
 .dice-overlay-card {
-    -fx-border-color: #383450 #787588 #787588 #8488bc;
+    -fx-border-color: #383450 #787588 #787588 #565a90;
     -fx-effect: dropshadow(gaussian, rgba(56, 52, 80, 0.28), 22, 0.12, 0, 8);
 }
 

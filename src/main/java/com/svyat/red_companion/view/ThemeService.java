@@ -15,6 +15,7 @@ public final class ThemeService {
     private static final String THEMES = BASE + "themes/";
     private static final String BASE_CSS = THEMES + "base.css";
     private static final String PREF_KEY = "ui.theme";
+    private static final String DARK_STYLE_CLASS = "theme-dark";
 
     private static final List<String> FONT_FILES = List.of(
             "fonts/Oswald-Medium.ttf",
@@ -42,22 +43,24 @@ public final class ThemeService {
     }
 
     public enum ThemeMode {
-        LIGHT("light", "Светлая", "#cc3c28", "#ffffff", "#1e1e22", "#cc3c28"),
-        DARK("dark", "Тёмная", "#2c2c2c", "#64fcdc", "#171717", "#64fcdc"),
-        BLACKOUT("blackout", "Blackout", "#cc3c28", "#f5f5f5", "#141010", "#e04732"),
-        DANGER_GAL_LIGHT("danger-gal-light", "Danger Gal Light", "#383450", "#ffffff", "#5a5e8f", "#383450"),
-        DANGER_GAL_DARK("danger-gal-dark", "Danger Gal Dark", "#2c2c2c", "#dc80b4", "#171416", "#ee9cc9");
+        LIGHT("light", "Светлая", false, "#cc3c28", "#ffffff", "#1e1e22", "#cc3c28"),
+        DARK("dark", "Тёмная", true, "#2c2c2c", "#64fcdc", "#171717", "#64fcdc"),
+        BLACKOUT("blackout", "Blackout", true, "#cc3c28", "#f5f5f5", "#141010", "#e04732"),
+        DANGER_GAL_LIGHT("danger-gal-light", "Danger Gal Light", false, "#383450", "#ffffff", "#5a5e8f", "#383450"),
+        DANGER_GAL_DARK("danger-gal-dark", "Danger Gal Dark", true, "#2c2c2c", "#dc80b4", "#171416", "#ee9cc9");
 
         private final String slug;
         private final String label;
+        private final boolean dark;
         private final String d6Fill;
         private final String d6Edge;
         private final String d10Fill;
         private final String d10Edge;
 
-        ThemeMode(String slug, String label, String d6Fill, String d6Edge, String d10Fill, String d10Edge) {
+        ThemeMode(String slug, String label, boolean dark, String d6Fill, String d6Edge, String d10Fill, String d10Edge) {
             this.slug = slug;
             this.label = label;
+            this.dark = dark;
             this.d6Fill = d6Fill;
             this.d6Edge = d6Edge;
             this.d10Fill = d10Fill;
@@ -70,6 +73,10 @@ public final class ThemeService {
 
         public String label() {
             return label;
+        }
+
+        public boolean isDark() {
+            return dark;
         }
 
         public String d6Fill() {
@@ -146,18 +153,39 @@ public final class ThemeService {
     }
 
     public static void apply(Scene scene, ThemeMode mode) {
+        apply(scene, mode, true);
+    }
+
+    public static void applyInitial(Scene scene, ThemeMode mode) {
+        apply(scene, mode, false);
+    }
+
+    private static void apply(Scene scene, ThemeMode mode, boolean persist) {
         activeMode = mode == null ? ThemeMode.BLACKOUT : mode;
-        persistMode(activeMode);
+        if (persist) {
+            persistMode(activeMode);
+        }
         if (scene == null) {
             return;
         }
         var sheets = scene.getStylesheets();
-        sheets.removeIf(url -> url.contains(THEMES) && !url.equals(resourceUrl(BASE_CSS)));
         String baseUrl = resourceUrl(BASE_CSS);
+        sheets.removeIf(url -> url.contains(THEMES) && !url.equals(baseUrl));
         if (!sheets.contains(baseUrl)) {
             sheets.add(0, baseUrl);
         }
         sheets.add(resourceUrl(THEMES + activeMode.slug() + "/theme.css"));
+        if (scene.getRoot() == null) {
+            return;
+        }
+        var rootClasses = scene.getRoot().getStyleClass();
+        if (activeMode.isDark()) {
+            if (!rootClasses.contains(DARK_STYLE_CLASS)) {
+                rootClasses.add(DARK_STYLE_CLASS);
+            }
+        } else {
+            rootClasses.remove(DARK_STYLE_CLASS);
+        }
     }
 
     public static URL richTextStylesheet(ThemeMode mode) {

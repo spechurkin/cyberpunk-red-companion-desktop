@@ -12,7 +12,7 @@
     -cpr-row-selected: #ffd2cd;
     -cpr-table-hdr-bg: #141416;
     -cpr-table-hdr-fg: #ffffff;
-    -cpr-table-hdr-rule: #cc3c28;
+    -cpr-table-hdr-rule: #e04a34;
 
     -cpr-text: #141416;
     -cpr-text-secondary: #3f3d3c;
@@ -33,7 +33,7 @@
     -cpr-divider: #cfcfcf;
 
     -cpr-good: #146c43;
-    -cpr-warning: #8a5a00;
+    -cpr-warning: #7a4f00;
     -cpr-danger: #b42f1e;
     -cpr-danger-border: #b42f1e;
     -cpr-danger-hover-bg: #fde8e5;

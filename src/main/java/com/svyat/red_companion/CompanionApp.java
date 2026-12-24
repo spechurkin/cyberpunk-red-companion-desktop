@@ -19,14 +19,17 @@ public final class CompanionApp extends Application {
     @Override
     public void start(Stage stage) throws IOException {
         ThemeService.loadFonts();
+        // Set activeMode before FXMLLoader runs MainController.initialize().
+        ThemeMode initialMode = ThemeService.loadSavedMode();
+        ThemeService.applyInitial(null, initialMode);
         var resources = ResourceBundle.getBundle("com.svyat.red_companion.messages");
         var loader = new FXMLLoader(
                 CompanionApp.class.getResource("main-view.fxml"),
                 resources
         );
         Parent root = loader.load();
-        Scene scene = new Scene(root, 1420, 900);
-        ThemeService.apply(scene, ThemeService.loadSavedMode());
+        Scene scene = new Scene(root, 1280, 720);
+        ThemeService.applyInitial(scene, initialMode);
         ThemeService.applyIcons(stage);
 
         stage.setTitle(resources.getString("app.title"));

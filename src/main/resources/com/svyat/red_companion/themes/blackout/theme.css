@@ -28,19 +28,19 @@
     -cpr-on-accent: #ffffff;
 
     -cpr-border: #3a2320;
-    -cpr-border-control: #6e5f5d;
+    -cpr-border-control: #7d6e6b;
     -cpr-border-subtle: #241412;
     -cpr-divider: #2e1815;
 
     -cpr-good: #60e0a8;
     -cpr-warning: #f5c84c;
     -cpr-danger: #ff7d6b;
-    -cpr-danger-border: #b83a28;
+    -cpr-danger-border: #d04c38;
     -cpr-danger-hover-bg: #360c08;
 
     -cpr-control-bg: #120d0c;
     -cpr-control-hover: #24100d;
-    -cpr-track: #1d1210;
+    -cpr-track: #281916;
 }
 
 .die-result-badge {
