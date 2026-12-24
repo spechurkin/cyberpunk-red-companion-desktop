@@ -54,8 +54,8 @@ public final class MainController implements Initializable {
     private static final long MAX_AVATAR_FILE_SIZE = 10L * 1024 * 1024;
     private static final String ALL_CYBERWARE = "Все киберимпланты";
     private static final List<String> ROLES = List.of(
-            "Рокер", "Соло", "Нетраннер", "Техник", "Медтех",
-            "Медиа", "Правоохранитель", "Корпорат", "Кочевник", "Фиксер"
+            "Рокербой", "Соло", "Нетраннер", "Техник", "Медтех",
+            "Медиа", "Законник", "Менеджер", "Кочевник", "Фиксер"
     );
     private ResourceBundle resources;
     private final CharacterStore store = new CharacterStore();
@@ -92,6 +92,7 @@ public final class MainController implements Initializable {
     private Label saveIndicatorLabel;
     @FXML
     private Label statusLabel;
+    @FXML
     private StackPane diceOverlay;
     @FXML
     private FlowPane dicePane;
@@ -375,11 +376,70 @@ public final class MainController implements Initializable {
         });
         skillGroupColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().group()));
         skillStatColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().stat()));
-        skillLevelColumn.setCellValueFactory(data -> data.getValue().levelProperty().asObject());
-        skillBaseColumn.setCellValueFactory(data -> data.getValue().baseProperty().asObject());
-        skillLevelColumn.setCellFactory(TextFieldTableCell.forTableColumn(new IntegerStringConverter()));
+        skillLevelColumn.setCellValueFactory(data -> SkillRepository.isSpecializableParent(data.getValue().definition())
+                ? new ReadOnlyObjectWrapper<>(null)
+                : data.getValue().levelProperty().asObject());
+        skillBaseColumn.setCellValueFactory(data -> SkillRepository.isSpecializableParent(data.getValue().definition())
+                ? new ReadOnlyObjectWrapper<>(null)
+                : data.getValue().baseProperty().asObject());
+        skillLevelColumn.setCellFactory(column -> new TextFieldTableCell<>(new SafeIntegerStringConverter()) {
+            private boolean isParentRow() {
+                int index = getIndex();
+                return index >= 0
+                        && index < getTableView().getItems().size()
+                        && SkillRepository.isSpecializableParent(getTableView().getItems().get(index).definition());
+            }
+
+            @Override
+            public void startEdit() {
+                if (!isParentRow()) {
+                    super.startEdit();
+                }
+            }
+
+            @Override
+            public void updateItem(Integer value, boolean empty) {
+                if (empty) {
+                    super.updateItem(null, true);
+                    setEditable(true);
+                    return;
+                }
+                if (isParentRow()) {
+                    super.updateItem(null, false);
+                    setText(null);
+                    setGraphic(null);
+                    setEditable(false);
+                    return;
+                }
+                setEditable(true);
+                super.updateItem(value, false);
+            }
+        });
+        skillBaseColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(Integer value, boolean empty) {
+                super.updateItem(value, empty);
+                int index = getIndex();
+                if (empty || index < 0 || index >= getTableView().getItems().size()
+                        || SkillRepository.isSpecializableParent(getTableView().getItems().get(index).definition())) {
+                    setText(null);
+                    return;
+                }
+                setText(value == null ? "" : Integer.toString(value));
+            }
+        });
         skillLevelColumn.setOnEditCommit(event -> {
-            event.getRowValue().setLevel(event.getNewValue() == null ? 0 : event.getNewValue());
+            if (SkillRepository.isSpecializableParent(event.getRowValue().definition())) {
+                return;
+            }
+            Integer newValue = event.getNewValue();
+            if (newValue == null) {
+                statusLabel.setText(message("skills.level.invalid"));
+                skillTable.refresh();
+                return;
+            }
+            event.getRowValue().setLevel(newValue);
+            skillTable.refresh();
             requestSave("Уровень навыка изменён");
         });
         skillRollColumn.setCellFactory(column -> new TableCell<>() {
@@ -387,13 +447,26 @@ public final class MainController implements Initializable {
 
             {
                 button.getStyleClass().add("table-action");
-                button.setOnAction(event -> rollSkill(getTableView().getItems().get(getIndex())));
+                button.setOnAction(event -> {
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        rollSkill(getTableView().getItems().get(index));
+                    }
+                });
             }
 
             @Override
             protected void updateItem(Void value, boolean empty) {
                 super.updateItem(value, empty);
-                setGraphic(empty ? null : button);
+                int index = getIndex();
+                if (empty || index < 0 || index >= getTableView().getItems().size()) {
+                    setGraphic(null);
+                    return;
+                }
+                boolean parentRow = SkillRepository.isSpecializableParent(
+                        getTableView().getItems().get(index).definition()
+                );
+                setGraphic(parentRow ? null : button);
             }
         });
         skillTable.setEditable(true);
@@ -408,8 +481,9 @@ public final class MainController implements Initializable {
                 button.getStyleClass().add("table-action");
                 button.setMaxWidth(Double.MAX_VALUE);
                 button.setOnAction(event -> {
-                    if (getIndex() < getTableView().getItems().size()) {
-                        rollWeaponDamage(getTableView().getItems().get(getIndex()));
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        rollWeaponDamage(getTableView().getItems().get(index));
                     }
                 });
             }
@@ -445,9 +519,15 @@ public final class MainController implements Initializable {
         textColumn(inventoryNameColumn, OwnedItem::getName);
         textColumn(inventoryCategoryColumn, OwnedItem::getCategory);
         inventoryQuantityColumn.setCellValueFactory(data -> new ReadOnlyIntegerWrapper(data.getValue().getQuantity()).asObject());
-        inventoryQuantityColumn.setCellFactory(TextFieldTableCell.forTableColumn(new IntegerStringConverter()));
+        inventoryQuantityColumn.setCellFactory(TextFieldTableCell.forTableColumn(new SafeIntegerStringConverter()));
         inventoryQuantityColumn.setOnEditCommit(event -> {
-            event.getRowValue().setQuantity(event.getNewValue() == null ? 1 : event.getNewValue());
+            Integer newValue = event.getNewValue();
+            if (newValue == null || newValue <= 0) {
+                statusLabel.setText(message("inventory.quantity.invalid"));
+                inventoryTable.refresh();
+                return;
+            }
+            event.getRowValue().setQuantity(newValue);
             inventoryTable.refresh();
             requestSave("Количество изменено");
         });
@@ -475,8 +555,9 @@ public final class MainController implements Initializable {
                 button.getStyleClass().add("table-action");
                 button.setMaxWidth(Double.MAX_VALUE);
                 button.setOnAction(event -> {
-                    if (getIndex() < getTableView().getItems().size()) {
-                        rollCyberwareHumanityLoss(getTableView().getItems().get(getIndex()));
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        rollCyberwareHumanityLoss(getTableView().getItems().get(index));
                     }
                 });
             }
@@ -519,6 +600,8 @@ public final class MainController implements Initializable {
         skillNameColumn.setComparator((left, right) ->
                 (skillNameColumn.getSortType() == TableColumn.SortType.DESCENDING ? descendingSkills : ascendingSkills)
                         .compare(left, right));
+        skillLevelColumn.setComparator(nullableIntegerComparator(skillLevelColumn));
+        skillBaseColumn.setComparator(nullableIntegerComparator(skillBaseColumn));
         cyberwareCategoryColumn.setComparator((left, right) -> russianCollator.compare(left, right));
         cyberwareNameColumn.setComparator((left, right) -> russianCollator.compare(left, right));
 
@@ -692,9 +775,7 @@ public final class MainController implements Initializable {
 
     private CharacterData newCharacter() {
         CharacterData character = CharacterData.createDefault();
-        SkillRepository.all().stream()
-                .filter(SkillDefinition::basic)
-                .forEach(skill -> character.getSkills().put(skill.id(), 2));
+        character.getSkills().putAll(SkillRepository.startingSkills());
         return character;
     }
 
@@ -846,7 +927,11 @@ public final class MainController implements Initializable {
         showRoles(character.getRoles());
         setSpinner(cashSpinner, character.getCash());
         setSpinner(improvementSpinner, character.getImprovementPoints());
-        character.getStats().forEach((code, value_) -> setSpinner(statSpinners().get(code), value_));
+        character.getStats().forEach((code, value_) -> {
+            if (value_ != null) {
+                setSpinner(statSpinners().get(code), value_);
+            }
+        });
         setRangeSpinner(currentHpSpinner, character.maximumHp(), character.getCurrentHp());
         setRangeSpinner(currentHumanitySpinner, character.maximumHumanity(), character.getCurrentHumanity());
         setSpinner(armorHeadSpinner, character.getArmorHead());
@@ -856,8 +941,8 @@ public final class MainController implements Initializable {
         weapons.setAll(character.getWeapons());
         inventory.setAll(character.getInventory());
         cyberware.setAll(character.getCyberware());
-        skills.setAll(SkillRepository.forCharacter(character.getSkills()).stream().map(definition ->
-                new SkillRow(definition, character.skill(definition.id()))
+        skills.setAll(SkillRepository.forCharacter(character.getSkills()).stream().map(entry ->
+                new SkillRow(entry.definition(), entry.level())
         ).toList());
         loading = false;
         displayAvatar(character.getAvatarImage());
@@ -884,7 +969,13 @@ public final class MainController implements Initializable {
         currentCharacter.setArmorBody(armorBodySpinner.getValue());
         currentCharacter.setBiography(biographyEditor.getHtmlText());
         currentCharacter.setNotes(notesEditor.getHtmlText());
-        skills.forEach(row -> currentCharacter.getSkills().put(row.definition().id(), row.level()));
+        currentCharacter.getSkills().keySet().removeIf(id ->
+                SkillRepository.isLegacyMigratedParentId(id)
+                        || SkillRepository.isManagedSpecializationId(id)
+        );
+        skills.stream()
+                .filter(row -> !SkillRepository.isSpecializableParent(row.definition()))
+                .forEach(row -> currentCharacter.getSkills().put(row.definition().id(), row.level()));
         currentCharacter.getWeapons().clear();
         currentCharacter.getWeapons().addAll(weapons);
         currentCharacter.getInventory().clear();
@@ -1155,18 +1246,31 @@ public final class MainController implements Initializable {
     private void filterSkills() {
         String search = normalized(skillSearchField.getText());
         boolean onlyBasic = onlyBasicSkillsCheck.isSelected();
-        Set<String> matchingParents = skills.stream()
-                .map(SkillRow::definition)
-                .filter(skill -> skill.id().contains(":") && normalized(skill.name()).contains(search))
-                .map(skill -> skill.id().substring(0, skill.id().indexOf(':')))
-                .collect(java.util.stream.Collectors.toSet());
+        Set<String> visibleParentIds = new HashSet<>();
+        for (SkillRow row : skills) {
+            if (!SkillRepository.isSpecializableParent(row.definition())
+                    && matchesSkillFilter(row, search, onlyBasic)) {
+                String parentId = SkillRepository.parentIdOf(row.definition());
+                if (SkillRepository.isSpecializableParentId(parentId)) {
+                    visibleParentIds.add(parentId);
+                }
+            }
+        }
         filteredSkills.setPredicate(row -> {
-            boolean matchesText = search.isBlank()
-                    || normalized(row.definition().name()).contains(search)
-                    || normalized(row.definition().group()).contains(search)
-                    || (!onlyBasic && matchingParents.contains(row.definition().id()));
-            return matchesText && (!onlyBasic || row.definition().basic());
+            SkillDefinition definition = row.definition();
+            if (SkillRepository.isSpecializableParent(definition)) {
+                return visibleParentIds.contains(definition.id())
+                        || (!onlyBasic && matchesSkillFilter(row, search, false));
+            }
+            return matchesSkillFilter(row, search, onlyBasic);
         });
+    }
+
+    private boolean matchesSkillFilter(SkillRow row, String search, boolean onlyBasic) {
+        boolean matchesText = search.isBlank()
+                || normalized(row.definition().name()).contains(search)
+                || normalized(row.definition().group()).contains(search);
+        return matchesText && (!onlyBasic || row.definition().basic());
     }
 
     private void filterCatalog() {
@@ -1225,8 +1329,11 @@ public final class MainController implements Initializable {
             } else {
                 OwnedItem owned = new OwnedItem(item);
                 if (item.isArmor() && item.stoppingPower() > 0) {
-                    CatalogItem.ArmorSlot slot = promptArmorSlot(item);
-                    applyArmorSlot(owned, slot, item.stoppingPower());
+                    Optional<CatalogItem.ArmorSlot> slot = promptArmorSlot(item);
+                    if (slot.isEmpty()) {
+                        return;
+                    }
+                    applyArmorSlot(owned, slot.get(), item.stoppingPower());
                 }
                 inventory.add(owned);
             }
@@ -1235,7 +1342,7 @@ public final class MainController implements Initializable {
         requestSave("Предмет добавлен");
     }
 
-    private CatalogItem.ArmorSlot promptArmorSlot(CatalogItem item) {
+    private Optional<CatalogItem.ArmorSlot> promptArmorSlot(CatalogItem item) {
         String none = message("armor.equip.none");
         String head = message("armor.equip.head");
         String body = message("armor.equip.body");
@@ -1247,14 +1354,18 @@ public final class MainController implements Initializable {
             case NONE -> none;
         };
         var dialog = new ChoiceDialog<>(defaultChoice, List.of(none, head, body, both));
+        if (root != null && root.getScene() != null && root.getScene().getWindow() != null) {
+            dialog.initOwner(root.getScene().getWindow());
+        }
         dialog.setTitle(message("armor.equip.title"));
         dialog.setHeaderText(item.name());
         dialog.setContentText(message("armor.equip.prompt").replace("{0}", Integer.toString(item.stoppingPower())));
-        String selected = dialog.showAndWait().orElse(none);
-        if (selected.equals(head)) return CatalogItem.ArmorSlot.HEAD;
-        if (selected.equals(body)) return CatalogItem.ArmorSlot.BODY;
-        if (selected.equals(both)) return CatalogItem.ArmorSlot.BOTH;
-        return CatalogItem.ArmorSlot.NONE;
+        return dialog.showAndWait().map(selected -> {
+            if (selected.equals(head)) return CatalogItem.ArmorSlot.HEAD;
+            if (selected.equals(body)) return CatalogItem.ArmorSlot.BODY;
+            if (selected.equals(both)) return CatalogItem.ArmorSlot.BOTH;
+            return CatalogItem.ArmorSlot.NONE;
+        });
     }
 
     private void applyArmorSlot(OwnedItem item, CatalogItem.ArmorSlot slot, int stoppingPower) {
@@ -1363,6 +1474,10 @@ public final class MainController implements Initializable {
     }
 
     private void rollSkill(SkillRow row) {
+        if (row == null || SkillRepository.isSpecializableParent(row.definition())) {
+            statusLabel.setText(message("skills.parent.roll_blocked"));
+            return;
+        }
         DiceRoll roll = diceRoller.rollExplodingD10().withModifier(row.base());
         showDiceRoll(
                 row.definition().name(),
@@ -1538,8 +1653,46 @@ public final class MainController implements Initializable {
         return resources != null && resources.containsKey(key) ? resources.getString(key) : key;
     }
 
+    static Comparator<Integer> nullableIntegerComparator(TableColumn<SkillRow, Integer> column) {
+        return nullableIntegerComparator(() -> column.getSortType() == TableColumn.SortType.DESCENDING);
+    }
+
+    static Comparator<Integer> nullableIntegerComparator(java.util.function.BooleanSupplier descendingSort) {
+        return (left, right) -> {
+            if (left == null && right == null) {
+                return 0;
+            }
+            // TableView reverses the comparator for descending sort.
+            boolean descending = descendingSort.getAsBoolean();
+            if (left == null) {
+                return descending ? -1 : 1;
+            }
+            if (right == null) {
+                return descending ? 1 : -1;
+            }
+            return Integer.compare(left, right);
+        };
+    }
+
+    static final class SafeIntegerStringConverter extends IntegerStringConverter {
+        @Override
+        public Integer fromString(String value) {
+            if (value == null || value.isBlank()) {
+                return null;
+            }
+            try {
+                return Integer.valueOf(value.strip());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+    }
+
     private void showError(String title, String message) {
         var alert = new Alert(Alert.AlertType.ERROR);
+        if (root != null && root.getScene() != null && root.getScene().getWindow() != null) {
+            alert.initOwner(root.getScene().getWindow());
+        }
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.setContentText(message);

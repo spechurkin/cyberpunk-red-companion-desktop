@@ -287,4 +287,50 @@ class CatalogRepositoryTest {
                         .count(),
                 category));
     }
+
+    @Test
+    void alignsWeaponSkillsAndVerifiedBookCorrectionsAcrossAllThreeSources() {
+        var catalog = CatalogRepository.load();
+        var byId = catalog.stream().collect(java.util.stream.Collectors.toMap(CatalogItem::id, item -> item));
+        var skillNames = SkillRepository.all().stream()
+                .map(com.svyat.red_companion.model.SkillDefinition::name)
+                .collect(java.util.stream.Collectors.toSet());
+
+        for (CatalogItem item : catalog) {
+            if (!item.skill().isBlank()) {
+                for (String part : item.skill().split("/")) {
+                    assertTrue(skillNames.contains(part), item.id() + " has non-canonical skill: " + part);
+                }
+            }
+        }
+
+        // Core v1.3
+        assertEquals("Керензиков", byId.get("core-kerenzikov").name());
+        assertEquals("—", byId.get("core-dart-eye").damage());
+        assertEquals("1", byId.get("core-dart-eye").magazine());
+        assertEquals(364, byId.get("core-biomonitor").page());
+        assertEquals(101, byId.get("core-tech-bag").page());
+        assertEquals("Сумка техника", byId.get("core-tech-bag").name());
+        assertEquals("Осколочный бронежилет", byId.get("core-flak").name());
+        assertEquals("Metalgear®", byId.get("core-metalgear").name());
+        assertEquals(349, byId.get("core-smartgun-link").page());
+        assertEquals(350, byId.get("core-bayonet").page());
+
+        // Black Chrome
+        assertEquals("3d6", byId.get("chrome-one-shot-finger").damage());
+        assertEquals("—", byId.get("chrome-dart-finger").damage());
+        assertEquals("Длинноствольное оружие", byId.get("chrome-net-launcher").skill());
+        assertEquals("Тяжёлое оружие", byId.get("chrome-bmg500").skill());
+        assertEquals("3d6/2d6/5d6", byId.get("chrome-modfire").damage());
+        assertEquals("8/30/25", byId.get("chrome-modfire").magazine());
+        assertTrue(byId.get("chrome-patroller-law").details().contains("одноместный"));
+        assertTrue(byId.get("chrome-monoguard").details().contains("Инородном теле"));
+
+        // Interface 2.5
+        assertEquals("Мешая напитки — верши судьбу", byId.get("interface-rule-drinks").name());
+        assertEquals(316, byId.get("interface-rule-drinks").page());
+        assertEquals(216, byId.get("interface-rule-garage").page());
+        assertEquals(247, byId.get("interface-rule-lucky-solo").page());
+        assertTrue(byId.get("interface-cuddlefish").details().contains("200 eb"));
+    }
 }
