@@ -82,12 +82,6 @@
                     <include>Чарник Kr45n1y.pdf</include>
                 </includes>
             </resource>
-            <resource>
-                <directory>public</directory>
-                <includes>
-                    <include>pinterest.png</include>
-                </includes>
-            </resource>
         </resources>
         <plugins>
             <plugin>
@@ -257,6 +251,12 @@
                             </execution>
                             <execution>
                                 <id>build-native-package</id>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <argument>--icon</argument>
+                                        <argument>${project.basedir}/packaging/installer/windows/windows-icon.ico</argument>
+                                    </arguments>
+                                </configuration>
                             </execution>
                             <execution>
                                 <id>prepare-windows-installer-clean</id>
@@ -329,6 +329,9 @@
                                 </goals>
                                 <configuration>
                                     <executable>${java.home}/bin/jpackage</executable>
+                                    <environmentVariables>
+                                        <CPR_WIX_RES_DIR>${project.basedir}/packaging/installer/windows/wix</CPR_WIX_RES_DIR>
+                                    </environmentVariables>
                                     <arguments>
                                         <argument>--type</argument>
                                         <argument>exe</argument>
@@ -342,6 +345,10 @@
                                         <argument>Svyat</argument>
                                         <argument>--dest</argument>
                                         <argument>${jpackage.output}</argument>
+                                        <argument>--icon</argument>
+                                        <argument>${project.basedir}/packaging/installer/windows/windows-icon.ico</argument>
+                                        <argument>--resource-dir</argument>
+                                        <argument>${project.basedir}/packaging/installer/windows/wix</argument>
                                         <argument>--win-per-user-install</argument>
                                         <argument>--win-dir-chooser</argument>
                                         <argument>--win-menu</argument>
@@ -368,6 +375,7 @@
             <properties>
                 <jpackage.type>dmg</jpackage.type>
                 <jpackage.name>${app.name}</jpackage.name>
+                <jpackage.macos.icon>${project.build.directory}/installer/AppIcon.icns</jpackage.macos.icon>
             </properties>
             <build>
                 <plugins>
@@ -381,6 +389,8 @@
                                     <arguments combine.children="append">
                                         <argument>--mac-package-identifier</argument>
                                         <argument>${mac.package.identifier}</argument>
+                                        <argument>--icon</argument>
+                                        <argument>${jpackage.macos.icon}</argument>
                                     </arguments>
                                 </configuration>
                             </execution>
@@ -400,6 +410,28 @@
                 <jpackage.type>deb</jpackage.type>
                 <jpackage.name>${project.artifactId}</jpackage.name>
             </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>build-native-package</id>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <argument>--icon</argument>
+                                        <argument>${project.basedir}/packaging/installer/linux/linux-icon.png</argument>
+                                        <argument>--linux-menu-group</argument>
+                                        <argument>Game;RolePlaying;</argument>
+                                        <argument>--linux-shortcut</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
 </project>

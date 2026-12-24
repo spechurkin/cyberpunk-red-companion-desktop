@@ -5,8 +5,11 @@ import io.github.spechurkin.red_companion.model.CharacterData;
 import io.github.spechurkin.red_companion.service.*;
 import io.github.spechurkin.red_companion.view.Die3DView;
 import io.github.spechurkin.red_companion.view.RichTextDocument;
+import io.github.spechurkin.red_companion.view.ThemeService;
+import io.github.spechurkin.red_companion.view.ThemeService.ThemeMode;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -91,6 +94,14 @@ public final class MainController implements Initializable {
     @FXML
     private Label saveIndicatorLabel;
     @FXML
+    private Label saveStateTextLabel;
+    @FXML
+    private ImageView wordmarkImageView;
+    @FXML
+    private ImageView ecgImageView;
+    @FXML
+    private ComboBox<ThemeMode> themeComboBox;
+    @FXML
     private Label statusLabel;
     @FXML
     private StackPane diceOverlay;
@@ -151,6 +162,14 @@ public final class MainController implements Initializable {
     @FXML
     private CheckBox onlyBasicSkillsCheck;
     @FXML
+    private ComboBox<SkillDefinition> skillSpecializationTypeCombo;
+    @FXML
+    private TextField skillSpecializationNameField;
+    @FXML
+    private Button addSkillSpecializationButton;
+    @FXML
+    private Label skillSpecializationErrorLabel;
+    @FXML
     private TableView<SkillRow> skillTable;
     @FXML
     private TableColumn<SkillRow, SkillDefinition> skillNameColumn;
@@ -164,6 +183,8 @@ public final class MainController implements Initializable {
     private TableColumn<SkillRow, Integer> skillBaseColumn;
     @FXML
     private TableColumn<SkillRow, Void> skillRollColumn;
+    @FXML
+    private TableColumn<SkillRow, Void> skillRemoveColumn;
     @FXML
     private Label hpSummaryLabel;
     @FXML
@@ -245,11 +266,11 @@ public final class MainController implements Initializable {
     @FXML
     private TableColumn<CatalogItem, String> catalogCategoryColumn;
     @FXML
-    private TableColumn<CatalogItem, String> catalogPriceColumn;
+    private TableColumn<CatalogItem, Integer> catalogPriceColumn;
     @FXML
     private TableColumn<CatalogItem, String> catalogStatsColumn;
     @FXML
-    private TableColumn<CatalogItem, String> catalogSourceColumn;
+    private TableColumn<CatalogItem, CatalogItem> catalogSourceColumn;
     @FXML
     private Label catalogDetailsNameLabel;
     @FXML
@@ -286,6 +307,30 @@ public final class MainController implements Initializable {
         column.setCellValueFactory(data -> new ReadOnlyStringWrapper(mapper.apply(data.getValue())));
     }
 
+    static Comparator<CatalogItem> catalogSourceComparator(Collator collator) {
+        return Comparator.comparing(CatalogItem::source, collator).thenComparingInt(CatalogItem::page);
+    }
+
+    static Comparator<CatalogItem> catalogSortComparator(
+            Comparator<CatalogItem> tableComparator,
+            boolean priceSort,
+            boolean statsSort
+    ) {
+        if (tableComparator == null) {
+            return null;
+        }
+        // Keep entries without price or stats at the bottom in both ASC and DESC orders.
+        if (priceSort) {
+            return Comparator.<CatalogItem, Boolean>comparing(item -> item.price() <= 0)
+                    .thenComparing(tableComparator);
+        }
+        if (statsSort) {
+            return Comparator.<CatalogItem, Boolean>comparing(item -> "-".equals(catalogStats(item)))
+                    .thenComparing(tableComparator);
+        }
+        return tableComparator;
+    }
+
     private static String catalogStats(CatalogItem item) {
         var values = new java.util.ArrayList<String>();
         if (!item.damage().isBlank()) values.add("урон " + item.damage());
@@ -293,7 +338,7 @@ public final class MainController implements Initializable {
         if (item.rateOfFire() > 0) values.add("СКА " + item.rateOfFire());
         if (item.stoppingPower() > 0) values.add("ОС " + item.stoppingPower());
         if (item.humanityLoss() > 0) values.add("ПЧ " + item.humanityLoss());
-        return values.isEmpty() ? "—" : String.join(" · ", values);
+        return values.isEmpty() ? "-" : String.join(" · ", values);
     }
 
     private static String money(int value) {
@@ -331,8 +376,18 @@ public final class MainController implements Initializable {
         setupListeners();
         loadCatalog();
         loadCharacters();
+        if (themeComboBox != null) {
+            themeComboBox.setItems(FXCollections.observableArrayList(ThemeMode.values()));
+            themeComboBox.getSelectionModel().select(ThemeService.activeMode());
+            themeComboBox.setOnAction(event -> applyThemeSelection(themeComboBox.getValue()));
+        }
+        applyBrandingAssets(ThemeService.activeMode());
         autoSave.setOnFinished(event -> persistNow());
-        diceOverlayHide.setOnFinished(event -> diceOverlay.setVisible(false));
+        diceOverlayHide.setOnFinished(event -> {
+            if (diceOverlay != null) {
+                diceOverlay.setVisible(false);
+            }
+        });
         Platform.runLater(() -> {
             installKeyboardShortcuts();
             setupRichTextWebViews();
@@ -348,6 +403,14 @@ public final class MainController implements Initializable {
         integerSpinner(armorBodySpinner, 0, 30, 0);
         statSpinners().values().forEach(spinner -> integerSpinner(spinner, 1, 20, 6));
 
+        var specializable = SkillRepository.specializable();
+        skillSpecializationTypeCombo.setItems(FXCollections.observableArrayList(specializable));
+        skillSpecializationTypeCombo.setCellFactory(list -> specializationComboCell());
+        skillSpecializationTypeCombo.setButtonCell(specializationComboCell());
+        if (!specializable.isEmpty()) {
+            skillSpecializationTypeCombo.getSelectionModel().selectFirst();
+        }
+
         characterList.setCellFactory(list -> new ListCell<>() {
             @Override
             protected void updateItem(CharacterData character, boolean empty) {
@@ -358,20 +421,44 @@ public final class MainController implements Initializable {
                     return;
                 }
                 setText(character.toString());
-                setStyle("-fx-font-weight: 700;");
             }
         });
     }
 
     private void setupTables() {
+        skillTable.getStyleClass().add("skill-table");
+        skillTable.setFixedCellSize(46);
         skillNameColumn.setCellValueFactory(data -> new ReadOnlyObjectWrapper<>(data.getValue().definition()));
         skillNameColumn.setCellFactory(column -> new TableCell<>() {
+            private final Label nameLabel = new Label();
+            private final Label multiplierBadge = new Label("×2");
+            private final HBox content = new HBox(nameLabel, multiplierBadge);
+
+            {
+                nameLabel.getStyleClass().add("skill-name-label");
+                nameLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
+                multiplierBadge.getStyleClass().add("skill-multiplier-badge");
+                content.getStyleClass().add("skill-name-cell-content");
+            }
+
             @Override
             protected void updateItem(SkillDefinition definition, boolean empty) {
                 super.updateItem(definition, empty);
-                setText(empty || definition == null
-                        ? null
-                        : definition.name() + (definition.multiplier() == 2 ? "  ×2" : ""));
+                getStyleClass().remove("skill-name-cell-specialized");
+                if (empty || definition == null) {
+                    setGraphic(null);
+                    setText(null);
+                    return;
+                }
+                nameLabel.setText(definition.name());
+                boolean doubleCost = definition.multiplier() == 2;
+                multiplierBadge.setVisible(doubleCost);
+                multiplierBadge.setManaged(doubleCost);
+                if (SkillRepository.isSpecialization(definition)) {
+                    getStyleClass().add("skill-name-cell-specialized");
+                }
+                setText(null);
+                setGraphic(content);
             }
         });
         skillGroupColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().group()));
@@ -467,6 +554,49 @@ public final class MainController implements Initializable {
                         getTableView().getItems().get(index).definition()
                 );
                 setGraphic(parentRow ? null : button);
+            }
+        });
+        skillRemoveColumn.setCellFactory(column -> new TableCell<>() {
+            private final Button button = new Button("×");
+
+            {
+                String label = message("skills.specialization.remove");
+                button.getStyleClass().addAll("danger-button", "skill-remove-button");
+                button.setAccessibleText(label);
+                button.setTooltip(new Tooltip(label));
+                button.setOnAction(event -> {
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        removeSkillSpecialization(getTableView().getItems().get(index));
+                    }
+                });
+                getStyleClass().add("skill-remove-cell");
+            }
+
+            @Override
+            protected void updateItem(Void value, boolean empty) {
+                super.updateItem(value, empty);
+                int index = getIndex();
+                boolean removable = !empty
+                        && index >= 0
+                        && index < getTableView().getItems().size()
+                        && SkillRepository.isRemovableSpecialization(getTableView().getItems().get(index).definition());
+                setGraphic(removable ? button : null);
+            }
+        });
+        skillTable.setRowFactory(table -> new TableRow<>() {
+            @Override
+            protected void updateItem(SkillRow row, boolean empty) {
+                super.updateItem(row, empty);
+                getStyleClass().removeAll("skill-specialization-row", "skill-basic-row");
+                if (!empty && row != null) {
+                    if (SkillRepository.isSpecialization(row.definition())) {
+                        getStyleClass().add("skill-specialization-row");
+                    }
+                    if (row.definition().basic() && !SkillRepository.isSpecializableParent(row.definition())) {
+                        getStyleClass().add("skill-basic-row");
+                    }
+                }
             }
         });
         skillTable.setEditable(true);
@@ -586,9 +716,30 @@ public final class MainController implements Initializable {
 
         textColumn(catalogNameColumn, CatalogItem::name);
         textColumn(catalogCategoryColumn, CatalogItem::category);
-        catalogPriceColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().priceLabel()));
+        catalogPriceColumn.setCellValueFactory(data -> new ReadOnlyIntegerWrapper(data.getValue().price()).asObject());
+        catalogPriceColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(Integer price, boolean empty) {
+                super.updateItem(price, empty);
+                setText(empty || price == null ? null : (price > 0 ? money(price) : "-"));
+            }
+        });
         catalogStatsColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(catalogStats(data.getValue())));
-        catalogSourceColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().sourceReference()));
+        skillLevelColumn.getStyleClass().add("num-cell");
+        skillBaseColumn.getStyleClass().add("num-cell");
+        weaponRofColumn.getStyleClass().add("num-cell");
+        inventoryQuantityColumn.getStyleClass().add("num-cell");
+        inventoryPriceColumn.getStyleClass().add("num-cell");
+        cyberwarePriceColumn.getStyleClass().add("num-cell");
+        catalogPriceColumn.getStyleClass().add("num-cell");
+        catalogSourceColumn.setCellValueFactory(data -> new ReadOnlyObjectWrapper<>(data.getValue()));
+        catalogSourceColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(CatalogItem item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.sourceReference());
+            }
+        });
     }
 
     private void setupFilters() {
@@ -619,8 +770,31 @@ public final class MainController implements Initializable {
         cyberwareNameColumn.setSortType(TableColumn.SortType.ASCENDING);
         cyberwareTable.getSortOrder().setAll(cyberwareCategoryColumn, cyberwareNameColumn);
 
+        catalogNameColumn.setComparator(russianCollator::compare);
+        catalogCategoryColumn.setComparator(russianCollator::compare);
+        catalogStatsColumn.setComparator(russianCollator::compare);
+        catalogSourceColumn.setComparator(catalogSourceComparator(russianCollator));
+
         filteredCatalog = new FilteredList<>(catalog, item -> true);
-        catalogTable.setItems(filteredCatalog);
+        var sortedCatalog = new SortedList<>(filteredCatalog);
+        sortedCatalog.comparatorProperty().bind(Bindings.createObjectBinding(
+                () -> {
+                    TableColumn<CatalogItem, ?> primary = catalogTable.getSortOrder().isEmpty()
+                            ? null
+                            : catalogTable.getSortOrder().getFirst();
+                    return catalogSortComparator(
+                            catalogTable.getComparator(),
+                            primary == catalogPriceColumn,
+                            primary == catalogStatsColumn
+                    );
+                },
+                catalogTable.comparatorProperty(),
+                catalogTable.getSortOrder()
+        ));
+        catalogTable.setItems(sortedCatalog);
+        catalogCategoryColumn.setSortType(TableColumn.SortType.ASCENDING);
+        catalogNameColumn.setSortType(TableColumn.SortType.ASCENDING);
+        catalogTable.getSortOrder().setAll(catalogCategoryColumn, catalogNameColumn);
     }
 
     private void setupListeners() {
@@ -664,6 +838,12 @@ public final class MainController implements Initializable {
 
         skillSearchField.textProperty().addListener((observable, oldValue, newValue) -> filterSkills());
         onlyBasicSkillsCheck.selectedProperty().addListener((observable, oldValue, newValue) -> filterSkills());
+        skillSpecializationNameField.textProperty().addListener((observable, oldValue, newValue) ->
+                clearSpecializationError()
+        );
+        skillSpecializationTypeCombo.valueProperty().addListener((observable, oldValue, newValue) ->
+                clearSpecializationError()
+        );
         catalogSearchField.textProperty().addListener((observable, oldValue, newValue) -> filterCatalog());
         catalogSourceCombo.valueProperty().addListener((observable, oldValue, newValue) -> filterCatalog());
         catalogCategoryCombo.valueProperty().addListener((observable, oldValue, newValue) -> filterCatalog());
@@ -680,6 +860,14 @@ public final class MainController implements Initializable {
                 rollSkill(skillTable.getSelectionModel().getSelectedItem());
             }
         });
+        skillTable.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.DELETE
+                    && skillTable.getEditingCell() == null
+                    && !(event.getTarget() instanceof TextInputControl)) {
+                removeSkillSpecialization();
+                event.consume();
+            }
+        });
     }
 
     private void listenRichText(
@@ -694,7 +882,7 @@ public final class MainController implements Initializable {
     }
 
     private void setupRichTextWebViews() {
-        URL stylesheet = MainController.class.getResource("/io/github/spechurkin/red_companion/rich-text-editor.css");
+        URL stylesheet = ThemeService.richTextStylesheet(ThemeService.activeMode());
         setupRichTextWebView(
                 biographyEditor,
                 stylesheet,
@@ -702,6 +890,53 @@ public final class MainController implements Initializable {
                 "Личная история изменена"
         );
         setupRichTextWebView(notesEditor, stylesheet, CharacterData::getNotes, "Заметки изменены");
+    }
+
+    private void applyThemeSelection(ThemeMode mode) {
+        if (mode == null) {
+            return;
+        }
+        if (root.getScene() != null) {
+            ThemeService.apply(root.getScene(), mode);
+        }
+        applyBrandingAssets(mode);
+        URL editorSheet = ThemeService.richTextStylesheet(mode);
+        applyEditorStylesheet(biographyEditor, editorSheet);
+        applyEditorStylesheet(notesEditor, editorSheet);
+        statusLabel.setText("Тема: " + mode.label());
+    }
+
+    private void applyBrandingAssets(ThemeMode mode) {
+        if (wordmarkImageView != null) {
+            wordmarkImageView.setImage(ThemeService.wordmark(mode));
+        }
+        if (ecgImageView != null) {
+            ecgImageView.setImage(ThemeService.ecgStrip(mode));
+        }
+    }
+
+    private void applyEditorStylesheet(HTMLEditor editor, URL stylesheet) {
+        if (editor == null || stylesheet == null) {
+            return;
+        }
+        if (editor.getSkin() == null) {
+            editor.applyCss();
+        }
+        if (editor.lookup(".web-view") instanceof WebView webView) {
+            webView.getEngine().setUserStyleSheetLocation(stylesheet.toExternalForm());
+        }
+    }
+
+    private void setSaveIndicator(String stateClass, String text) {
+        if (saveIndicatorLabel != null) {
+            saveIndicatorLabel.getStyleClass().removeAll("save-state-saved", "save-state-saving", "save-state-error");
+            saveIndicatorLabel.getStyleClass().add(stateClass);
+        }
+        if (saveStateTextLabel != null) {
+            saveStateTextLabel.getStyleClass().removeAll("save-state-saved", "save-state-saving", "save-state-error");
+            saveStateTextLabel.getStyleClass().add(stateClass);
+            saveStateTextLabel.setText(text);
+        }
     }
 
     private void setupRichTextWebView(
@@ -814,6 +1049,7 @@ public final class MainController implements Initializable {
                 ButtonType.CANCEL,
                 ButtonType.OK
         );
+        initDialogOwner(alert);
         alert.setTitle("Удаление персонажа");
         alert.setHeaderText("Подтвердите удаление");
         if (alert.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
@@ -831,7 +1067,7 @@ public final class MainController implements Initializable {
 
     private CharacterData copyOf(CharacterData source) {
         var copy = new CharacterData();
-        copy.setName(source.getName() + " — копия");
+        copy.setName(source.getName() + " (копия)");
         copy.setHandle(source.getHandle());
         copy.setAvatarImage(source.getAvatarImage());
         copy.setRoles(source.getRoles());
@@ -1012,6 +1248,8 @@ public final class MainController implements Initializable {
 
         var removeButton = new Button("×");
         removeButton.setMnemonicParsing(false);
+        removeButton.setAccessibleText("Удалить роль");
+        removeButton.setTooltip(new Tooltip("Удалить роль"));
         removeButton.getStyleClass().addAll("danger-button", "role-remove-button");
 
         var row = new HBox(7, roleCombo, rankLabel, rankSpinner, removeButton);
@@ -1081,7 +1319,7 @@ public final class MainController implements Initializable {
             return;
         }
         saveFormToCharacter();
-        saveIndicatorLabel.setStyle("-fx-text-fill: #ffcc00;");
+        setSaveIndicator("save-state-saving", "СОХРАНЕНИЕ…");
         statusLabel.setText(message + " · сохранение…");
         autoSave.playFromStart();
     }
@@ -1090,10 +1328,10 @@ public final class MainController implements Initializable {
         saveFormToCharacter();
         try {
             store.save(characters);
-            saveIndicatorLabel.setStyle("-fx-text-fill: #26e7a6;");
+            setSaveIndicator("save-state-saved", "СОХРАНЕНО");
             statusLabel.setText("Сохранено локально");
         } catch (IllegalStateException error) {
-            saveIndicatorLabel.setStyle("-fx-text-fill: #ff335f;");
+            setSaveIndicator("save-state-error", "ОШИБКА");
             statusLabel.setText("Ошибка сохранения");
             showError("Не удалось сохранить данные", error.getMessage());
         }
@@ -1117,7 +1355,10 @@ public final class MainController implements Initializable {
         hpMaxHeroLabel.setText("/ " + maxHp + " ПЗ");
         hpHeroProgress.setProgress(ratio(hp, maxHp));
         hpProgress.setProgress(ratio(hp, maxHp));
-        hpSummaryLabel.setText(hp + " / " + maxHp + " ПЗ");
+        String hpStatus = hp == 0
+                ? "При смерти"
+                : (hp <= currentCharacter.seriouslyWoundedThreshold() ? "Тяжело ранен" : "Норма");
+        hpSummaryLabel.setText(hp + " / " + maxHp + " ПЗ · " + hpStatus);
         hpSummaryLabel.getStyleClass().removeAll("status-good", "status-warning", "status-danger");
         hpSummaryLabel.getStyleClass().add(hp <= currentCharacter.seriouslyWoundedThreshold()
                 ? (hp == 0 ? "status-danger" : "status-warning")
@@ -1144,6 +1385,105 @@ public final class MainController implements Initializable {
     private void refreshSkillBases() {
         skills.forEach(SkillRow::refreshBase);
         skillTable.refresh();
+    }
+
+    @FXML
+    private void addSkillSpecialization() {
+        if (currentCharacter == null) {
+            showSpecializationError("skills.specialization.no_character");
+            return;
+        }
+        SkillDefinition parent = skillSpecializationTypeCombo.getValue();
+        if (parent == null) {
+            showSpecializationError("skills.specialization.type_required");
+            return;
+        }
+        String label = skillSpecializationNameField.getText() == null
+                ? ""
+                : skillSpecializationNameField.getText().strip();
+        SkillDefinition definition;
+        try {
+            definition = SkillRepository.specialization(parent, label);
+        } catch (IllegalArgumentException ignored) {
+            showSpecializationError("skills.specialization.invalid");
+            return;
+        }
+        String normalizedId = normalized(definition.id());
+        boolean exists = skills.stream().anyMatch(row -> normalized(row.definition().id()).equals(normalizedId));
+        if (exists) {
+            showSpecializationError("skills.specialization.duplicate");
+            return;
+        }
+        SkillRow row = new SkillRow(definition, 0);
+        skills.add(row);
+        clearSpecializationError();
+        skillSpecializationNameField.clear();
+        onlyBasicSkillsCheck.setSelected(false);
+        skillSearchField.clear();
+        skillTable.getSelectionModel().select(row);
+        skillTable.scrollTo(row);
+        requestSave(message("skills.specialization.added"));
+    }
+
+    @FXML
+    private void removeSkillSpecialization() {
+        removeSkillSpecialization(skillTable.getSelectionModel().getSelectedItem());
+    }
+
+    private void removeSkillSpecialization(SkillRow row) {
+        if (currentCharacter == null || row == null || !SkillRepository.isRemovableSpecialization(row.definition())) {
+            return;
+        }
+        var confirmation = new Alert(
+                Alert.AlertType.CONFIRMATION,
+                message("skills.specialization.confirm"),
+                ButtonType.CANCEL,
+                ButtonType.OK
+        );
+        initDialogOwner(confirmation);
+        confirmation.setTitle(message("skills.specialization.title"));
+        confirmation.setHeaderText(row.definition().name());
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+            skills.remove(row);
+            currentCharacter.getSkills().remove(row.definition().id());
+            filterSkills();
+            clearSpecializationError();
+            requestSave(message("skills.specialization.removed"));
+        }
+    }
+
+    private ListCell<SkillDefinition> specializationComboCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(SkillDefinition skill, boolean empty) {
+                super.updateItem(skill, empty);
+                if (empty || skill == null) {
+                    setText(null);
+                    return;
+                }
+                setText(skill.name() + (skill.multiplier() == 2 ? " (×2)" : ""));
+            }
+        };
+    }
+
+    private void showSpecializationError(String key) {
+        String text = message(key);
+        if (skillSpecializationErrorLabel != null) {
+            skillSpecializationErrorLabel.setText(text);
+            skillSpecializationErrorLabel.setVisible(true);
+            skillSpecializationErrorLabel.setManaged(true);
+        }
+        if (statusLabel != null) {
+            statusLabel.setText(text);
+        }
+    }
+
+    private void clearSpecializationError() {
+        if (skillSpecializationErrorLabel != null && skillSpecializationErrorLabel.isVisible()) {
+            skillSpecializationErrorLabel.setText("");
+            skillSpecializationErrorLabel.setVisible(false);
+            skillSpecializationErrorLabel.setManaged(false);
+        }
     }
 
     @FXML
@@ -1225,7 +1565,7 @@ public final class MainController implements Initializable {
     }
 
     private void displayAvatar(Image image) {
-        double targetAspectRatio = 9.0 / 16.0;
+        double targetAspectRatio = 3.0 / 4.0;
         double viewportWidth = image.getWidth();
         double viewportHeight = image.getHeight();
         if (viewportWidth / viewportHeight > targetAspectRatio) {
@@ -1294,9 +1634,9 @@ public final class MainController implements Initializable {
         addCatalogButton.setDisable(item == null || item.category().equals("Правила"));
         if (item == null) {
             catalogDetailsNameLabel.setText("Выберите предмет");
-            catalogDetailsCategoryLabel.setText("—");
+            catalogDetailsCategoryLabel.setText("КАТАЛОГ");
             catalogDetailsStatsLabel.setText("");
-            catalogDetailsLabel.setText("Здесь появятся описание и параметры из справочника.");
+            catalogDetailsLabel.setText("Выберите строку таблицы, чтобы открыть описание и параметры из книг.");
             catalogDetailsSourceLabel.setText("");
             return;
         }
@@ -1354,9 +1694,7 @@ public final class MainController implements Initializable {
             case NONE -> none;
         };
         var dialog = new ChoiceDialog<>(defaultChoice, List.of(none, head, body, both));
-        if (root != null && root.getScene() != null && root.getScene().getWindow() != null) {
-            dialog.initOwner(root.getScene().getWindow());
-        }
+        initDialogOwner(dialog);
         dialog.setTitle(message("armor.equip.title"));
         dialog.setHeaderText(item.name());
         dialog.setContentText(message("armor.equip.prompt").replace("{0}", Integer.toString(item.stoppingPower())));
@@ -1498,7 +1836,7 @@ public final class MainController implements Initializable {
         if (options.size() > 1) {
             List<String> labels = options.stream().map(count -> count + "d6").toList();
             var dialog = new ChoiceDialog<>(labels.getFirst(), labels);
-            dialog.initOwner(root.getScene().getWindow());
+            initDialogOwner(dialog);
             dialog.setTitle("Бросок урона");
             dialog.setHeaderText(weapon.getName());
             dialog.setContentText("Выберите формулу:");
@@ -1567,6 +1905,15 @@ public final class MainController implements Initializable {
         root.getScene().getAccelerators().put(
                 new KeyCodeCombination(KeyCode.N, KeyCombination.CONTROL_DOWN),
                 this::createCharacter
+        );
+        root.getScene().getAccelerators().put(
+                new KeyCodeCombination(KeyCode.ESCAPE),
+                () -> {
+                    diceOverlayHide.stop();
+                    if (diceOverlay != null) {
+                        diceOverlay.setVisible(false);
+                    }
+                }
         );
     }
 
@@ -1637,12 +1984,13 @@ public final class MainController implements Initializable {
             @Override
             protected void updateItem(Boolean value, boolean empty) {
                 super.updateItem(value, empty);
-                if (empty || getIndex() < 0 || getIndex() >= getTableView().getItems().size()) {
+                int index = getIndex();
+                if (empty || index < 0 || index >= getTableView().getItems().size()) {
                     rowItem = null;
                     setGraphic(null);
                     return;
                 }
-                rowItem = getTableView().getItems().get(getIndex());
+                rowItem = getTableView().getItems().get(index);
                 checkBox.setSelected(getter.test(rowItem));
                 setGraphic(checkBox);
             }
@@ -1688,11 +2036,15 @@ public final class MainController implements Initializable {
         }
     }
 
+    private void initDialogOwner(Dialog<?> dialog) {
+        if (root != null && root.getScene() != null && root.getScene().getWindow() != null) {
+            dialog.initOwner(root.getScene().getWindow());
+        }
+    }
+
     private void showError(String title, String message) {
         var alert = new Alert(Alert.AlertType.ERROR);
-        if (root != null && root.getScene() != null && root.getScene().getWindow() != null) {
-            alert.initOwner(root.getScene().getWindow());
-        }
+        initDialogOwner(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.setContentText(message);

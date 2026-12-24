@@ -1,0 +1,6 @@
+html, body { background: #000000 !important; color: #f5f5f5 !important; font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif; font-size: 14px; line-height: 1.5; }
+body { box-sizing: border-box; margin: 0; min-height: 100%; padding: 12px 14px; }
+a { color: #f0644e; }
+blockquote { border-left: 3px solid #cc3c28; color: #dad3cf; margin-left: 0; padding-left: 12px; }
+code, pre { background: #160a08; color: #f5f5f5; font-family: "IBM Plex Mono", Consolas, monospace; }
+::selection { background: #3d100a; color: #ffffff; }
