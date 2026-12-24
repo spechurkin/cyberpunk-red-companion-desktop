@@ -37,7 +37,7 @@ public record CatalogItem(
     }
 
     public String priceLabel() {
-        return price > 0 ? String.format("%,d eb", price).replace(',', ' ') : "—";
+        return price > 0 ? String.format("%,d eb", price).replace(',', ' ') : "-";
     }
 
     public boolean isWeapon() {

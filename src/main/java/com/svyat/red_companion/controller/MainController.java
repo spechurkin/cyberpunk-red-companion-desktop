@@ -9,8 +9,10 @@ import com.svyat.red_companion.view.ThemeService;
 import com.svyat.red_companion.view.ThemeService.ThemeMode;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.collections.FXCollections;
@@ -268,11 +270,11 @@ public final class MainController implements Initializable {
     @FXML
     private TableColumn<CatalogItem, String> catalogCategoryColumn;
     @FXML
-    private TableColumn<CatalogItem, String> catalogPriceColumn;
+    private TableColumn<CatalogItem, Integer> catalogPriceColumn;
     @FXML
     private TableColumn<CatalogItem, String> catalogStatsColumn;
     @FXML
-    private TableColumn<CatalogItem, String> catalogSourceColumn;
+    private TableColumn<CatalogItem, CatalogItem> catalogSourceColumn;
     @FXML
     private Label catalogDetailsNameLabel;
     @FXML
@@ -307,6 +309,30 @@ public final class MainController implements Initializable {
 
     private static <T> void textColumn(TableColumn<T, String> column, java.util.function.Function<T, String> mapper) {
         column.setCellValueFactory(data -> new ReadOnlyStringWrapper(mapper.apply(data.getValue())));
+    }
+
+    static Comparator<CatalogItem> catalogSourceComparator(Collator collator) {
+        return Comparator.comparing(CatalogItem::source, collator).thenComparingInt(CatalogItem::page);
+    }
+
+    static Comparator<CatalogItem> catalogSortComparator(
+            Comparator<CatalogItem> tableComparator,
+            boolean priceSort,
+            boolean statsSort
+    ) {
+        if (tableComparator == null) {
+            return null;
+        }
+        // Keep entries without price or stats at the bottom in both ASC and DESC orders.
+        if (priceSort) {
+            return Comparator.<CatalogItem, Boolean>comparing(item -> item.price() <= 0)
+                    .thenComparing(tableComparator);
+        }
+        if (statsSort) {
+            return Comparator.<CatalogItem, Boolean>comparing(item -> "-".equals(catalogStats(item)))
+                    .thenComparing(tableComparator);
+        }
+        return tableComparator;
     }
 
     private static String catalogStats(CatalogItem item) {
@@ -406,6 +432,8 @@ public final class MainController implements Initializable {
     }
 
     private void setupTables() {
+        skillTable.getStyleClass().add("skill-table");
+        skillTable.setFixedCellSize(46);
         skillNameColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().definition().name()));
         skillNameColumn.setCellFactory(column -> new TableCell<>() {
             private final Label nameLabel = new Label();
@@ -518,8 +546,9 @@ public final class MainController implements Initializable {
                 button.getStyleClass().add("table-action");
                 button.setMaxWidth(Double.MAX_VALUE);
                 button.setOnAction(event -> {
-                    if (getIndex() < getTableView().getItems().size()) {
-                        rollWeaponDamage(getTableView().getItems().get(getIndex()));
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        rollWeaponDamage(getTableView().getItems().get(index));
                     }
                 });
             }
@@ -585,8 +614,9 @@ public final class MainController implements Initializable {
                 button.getStyleClass().add("table-action");
                 button.setMaxWidth(Double.MAX_VALUE);
                 button.setOnAction(event -> {
-                    if (getIndex() < getTableView().getItems().size()) {
-                        rollCyberwareHumanityLoss(getTableView().getItems().get(getIndex()));
+                    int index = getIndex();
+                    if (index >= 0 && index < getTableView().getItems().size()) {
+                        rollCyberwareHumanityLoss(getTableView().getItems().get(index));
                     }
                 });
             }
@@ -615,7 +645,14 @@ public final class MainController implements Initializable {
 
         textColumn(catalogNameColumn, CatalogItem::name);
         textColumn(catalogCategoryColumn, CatalogItem::category);
-        catalogPriceColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().priceLabel()));
+        catalogPriceColumn.setCellValueFactory(data -> new ReadOnlyIntegerWrapper(data.getValue().price()).asObject());
+        catalogPriceColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(Integer price, boolean empty) {
+                super.updateItem(price, empty);
+                setText(empty || price == null ? null : (price > 0 ? money(price) : "-"));
+            }
+        });
         catalogStatsColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(catalogStats(data.getValue())));
         skillLevelColumn.getStyleClass().add("num-cell");
         skillBaseColumn.getStyleClass().add("num-cell");
@@ -624,7 +661,14 @@ public final class MainController implements Initializable {
         inventoryPriceColumn.getStyleClass().add("num-cell");
         cyberwarePriceColumn.getStyleClass().add("num-cell");
         catalogPriceColumn.getStyleClass().add("num-cell");
-        catalogSourceColumn.setCellValueFactory(data -> new ReadOnlyStringWrapper(data.getValue().sourceReference()));
+        catalogSourceColumn.setCellValueFactory(data -> new ReadOnlyObjectWrapper<>(data.getValue()));
+        catalogSourceColumn.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(CatalogItem item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.sourceReference());
+            }
+        });
     }
 
     private void setupFilters() {
@@ -649,8 +693,31 @@ public final class MainController implements Initializable {
         cyberwareNameColumn.setSortType(TableColumn.SortType.ASCENDING);
         cyberwareTable.getSortOrder().setAll(cyberwareCategoryColumn, cyberwareNameColumn);
 
+        catalogNameColumn.setComparator(russianCollator::compare);
+        catalogCategoryColumn.setComparator(russianCollator::compare);
+        catalogStatsColumn.setComparator(russianCollator::compare);
+        catalogSourceColumn.setComparator(catalogSourceComparator(russianCollator));
+
         filteredCatalog = new FilteredList<>(catalog, item -> true);
-        catalogTable.setItems(filteredCatalog);
+        var sortedCatalog = new SortedList<>(filteredCatalog);
+        sortedCatalog.comparatorProperty().bind(Bindings.createObjectBinding(
+                () -> {
+                    TableColumn<CatalogItem, ?> primary = catalogTable.getSortOrder().isEmpty()
+                            ? null
+                            : catalogTable.getSortOrder().getFirst();
+                    return catalogSortComparator(
+                            catalogTable.getComparator(),
+                            primary == catalogPriceColumn,
+                            primary == catalogStatsColumn
+                    );
+                },
+                catalogTable.comparatorProperty(),
+                catalogTable.getSortOrder()
+        ));
+        catalogTable.setItems(sortedCatalog);
+        catalogCategoryColumn.setSortType(TableColumn.SortType.ASCENDING);
+        catalogNameColumn.setSortType(TableColumn.SortType.ASCENDING);
+        catalogTable.getSortOrder().setAll(catalogCategoryColumn, catalogNameColumn);
     }
 
     private void setupListeners() {
@@ -774,6 +841,9 @@ public final class MainController implements Initializable {
     private void applyEditorStylesheet(HTMLEditor editor, URL stylesheet) {
         if (editor == null || stylesheet == null) {
             return;
+        }
+        if (editor.getSkin() == null) {
+            editor.applyCss();
         }
         if (editor.lookup(".web-view") instanceof WebView webView) {
             webView.getEngine().setUserStyleSheetLocation(stylesheet.toExternalForm());
@@ -903,6 +973,7 @@ public final class MainController implements Initializable {
                 ButtonType.CANCEL,
                 ButtonType.OK
         );
+        initDialogOwner(alert);
         alert.setTitle("Удаление персонажа");
         alert.setHeaderText("Подтвердите удаление");
         if (alert.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
@@ -1199,7 +1270,10 @@ public final class MainController implements Initializable {
         hpMaxHeroLabel.setText("/ " + maxHp + " ПЗ");
         hpHeroProgress.setProgress(ratio(hp, maxHp));
         hpProgress.setProgress(ratio(hp, maxHp));
-        hpSummaryLabel.setText(hp + " / " + maxHp + " ПЗ");
+        String hpStatus = hp == 0
+                ? "При смерти"
+                : (hp <= currentCharacter.seriouslyWoundedThreshold() ? "Тяжело ранен" : "Норма");
+        hpSummaryLabel.setText(hp + " / " + maxHp + " ПЗ · " + hpStatus);
         hpSummaryLabel.getStyleClass().removeAll("status-good", "status-warning", "status-danger");
         hpSummaryLabel.getStyleClass().add(hp <= currentCharacter.seriouslyWoundedThreshold()
                 ? (hp == 0 ? "status-danger" : "status-warning")
@@ -1288,11 +1362,13 @@ public final class MainController implements Initializable {
                 ButtonType.CANCEL,
                 ButtonType.OK
         );
+        initDialogOwner(confirmation);
         confirmation.setTitle(message("skills.specialization.title"));
         confirmation.setHeaderText(row.definition().name());
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
             skills.remove(row);
             currentCharacter.getSkills().remove(row.definition().id());
+            filterSkills();
             clearSpecializationError();
             requestSave(message("skills.specialization.removed"));
         }
@@ -1627,7 +1703,7 @@ public final class MainController implements Initializable {
         if (options.size() > 1) {
             List<String> labels = options.stream().map(count -> count + "d6").toList();
             var dialog = new ChoiceDialog<>(labels.getFirst(), labels);
-            dialog.initOwner(root.getScene().getWindow());
+            initDialogOwner(dialog);
             dialog.setTitle("Бросок урона");
             dialog.setHeaderText(weapon.getName());
             dialog.setContentText("Выберите формулу:");
@@ -1775,20 +1851,28 @@ public final class MainController implements Initializable {
             @Override
             protected void updateItem(Boolean value, boolean empty) {
                 super.updateItem(value, empty);
-                if (empty || getIndex() >= getTableView().getItems().size()) {
+                int index = getIndex();
+                if (empty || index < 0 || index >= getTableView().getItems().size()) {
                     rowItem = null;
                     setGraphic(null);
                     return;
                 }
-                rowItem = getTableView().getItems().get(getIndex());
+                rowItem = getTableView().getItems().get(index);
                 checkBox.setSelected(getter.test(rowItem));
                 setGraphic(checkBox);
             }
         };
     }
 
+    private void initDialogOwner(Dialog<?> dialog) {
+        if (root != null && root.getScene() != null && root.getScene().getWindow() != null) {
+            dialog.initOwner(root.getScene().getWindow());
+        }
+    }
+
     private void showError(String title, String message) {
         var alert = new Alert(Alert.AlertType.ERROR);
+        initDialogOwner(alert);
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.setContentText(message);
