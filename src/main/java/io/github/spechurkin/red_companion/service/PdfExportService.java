@@ -2,8 +2,15 @@ package io.github.spechurkin.red_companion.service;
 
 import io.github.spechurkin.red_companion.model.*;
 import io.github.spechurkin.red_companion.model.CharacterData;
+import org.apache.fontbox.ttf.OS2WindowsMetricsTable;
+import org.apache.fontbox.ttf.OpenTypeFont;
+import org.apache.fontbox.ttf.TTFParser;
+import org.apache.fontbox.ttf.TTFTable;
+import org.apache.fontbox.ttf.TrueTypeCollection;
+import org.apache.fontbox.ttf.TrueTypeFont;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -17,6 +24,7 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -34,19 +42,38 @@ public final class PdfExportService {
     private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(x[0-9a-fA-F]+|[0-9]+);");
     private static final Map<String, PdfSkillFields> SKILL_FIELDS = skillFields();
     private static final Map<String, String> ROLE_ABILITIES = Map.of(
-            "Рокер", "Харизматическое влияние",
+            "Рокербой", "Харизматическое влияние",
             "Соло", "Боевое чутьё",
             "Нетраннер", "Интерфейс",
-            "Техник", "Мастер",
+            "Техник", "Создатель",
             "Медтех", "Медицина",
-            "Медиа", "Достоверность",
-            "Правоохранитель", "Поддержка",
-            "Корпорат", "Командная работа",
+            "Медиа", "Авторитетность",
+            "Законник", "Подкрепление",
+            "Менеджер", "Командная работа",
             "Кочевник", "Мото",
-            "Фиксер", "Оператор"
+            "Фиксер", "Деловая хватка"
     );
 
-    private static String installUnicodeFont(PDDocument document, PDAcroForm form) throws IOException {
+    private static final List<SubskillSlot> LANGUAGE_SLOTS = List.of(
+            new SubskillSlot("Язык_1_1", "Язык_2", "ОСН_Язык_2"),
+            new SubskillSlot("Язык_2_1", "Язык_3", "ОСН_Язык_2_1")
+    );
+    private static final List<SubskillSlot> LOCAL_EXPERT_SLOTS = List.of(
+            new SubskillSlot("Район_1", "Знание_района_1", "ОСН_Знание_района_1"),
+            new SubskillSlot("Район_2", "Знание_района_2", "ОСН_Знание_района_2"),
+            new SubskillSlot("Район_3", "Знание_района_3", "ОСН_Знание_района_3")
+    );
+    private static final List<SubskillSlot> SCIENCE_SLOTS = List.of(
+            new SubskillSlot("Дисциплина_1", "Наука_1", "ОСН_Наука_1"),
+            new SubskillSlot("Дисциплина_2", "Наука_2", "ОСН_Наука_2")
+    );
+    private static final List<SubskillSlot> PLAY_INSTRUMENT_SLOTS = List.of(
+            new SubskillSlot("Инструмент_1", "Игра_на_инструменте_1", "ОСН_Игра_на_инструменте_1"),
+            new SubskillSlot("Инструмент_2", "Игра_на_инструменте_2", "ОСН_Игра_на_инструменте_2")
+    );
+    private static final Set<String> SUBSKILL_MANAGED_SKILLS = Set.of("local_expert", "science", "play_instrument");
+
+    private static FormFont installUnicodeFont(PDDocument document, PDAcroForm form) throws IOException {
         try (InputStream input = PDType0Font.class.getResourceAsStream(FONT_RESOURCE)) {
             if (input == null) {
                 throw new IOException("Не найден встроенный шрифт для заполнения PDF.");
@@ -60,7 +87,7 @@ public final class PdfExportService {
             COSName fontName = resources.add(font);
             String appearance = "/" + fontName.getName() + " 0 Tf 0 g";
             form.setDefaultAppearance(appearance);
-            return appearance;
+            return new FormFont(font, appearance);
         }
     }
 
@@ -100,7 +127,7 @@ public final class PdfExportService {
         fillText(form, appearance, "УДЧ", character.stat("УДА"));
         fillText(form, appearance, "СКО", character.stat("СКО"));
         fillText(form, appearance, "ТЕЛО", character.stat("ТЕЛ"));
-        fillText(form, appearance, "ЭМП1", Math.min(character.stat("ЭМП"), character.getCurrentHumanity() / 10));
+        fillText(form, appearance, "ЭМП1", Math.min(character.stat("ЭМП"), Math.max(0, character.getCurrentHumanity() / 10)));
         fillText(form, appearance, "ЭМП", character.stat("ЭМП"));
 
         fillText(form, appearance, "ОС_броня_голова", character.getArmorHead());
@@ -113,20 +140,371 @@ public final class PdfExportService {
         }
     }
 
-    private static void fillSkills(PDAcroForm form, String appearance, CharacterData character) throws IOException {
+    private static List<SkillRepository.SkillEntry> fillSkills(
+            PDAcroForm form, FormFont formFont, CharacterData character
+    ) throws IOException {
+        Map<String, List<SkillRepository.SkillEntry>> specializations = new LinkedHashMap<>();
+        for (SkillRepository.SkillEntry entry : SkillRepository.forCharacter(character.getSkills())) {
+            SkillDefinition skill = entry.definition();
+            if (SkillRepository.isSpecialization(skill) && !SkillRepository.isDefaultSpecialization(skill)) {
+                specializations.computeIfAbsent(SkillRepository.parentIdOf(skill), ignored -> new ArrayList<>())
+                        .add(entry);
+            }
+        }
+
+        String appearance = formFont.appearance();
+        Map<String, SkillDefinition> baseSkills = new LinkedHashMap<>();
         for (SkillDefinition skill : SkillRepository.all()) {
+            baseSkills.put(skill.id(), skill);
+            if (SUBSKILL_MANAGED_SKILLS.contains(skill.id())) {
+                continue;
+            }
             PdfSkillFields fields = SKILL_FIELDS.get(skill.id());
             if (fields == null) {
                 continue;
             }
-            int level = character.skill(skill.id());
+            int level = skill.id().equals("martial_arts")
+                    ? martialArtsLevel(character, specializations.getOrDefault("martial_arts", List.of()))
+                    : SkillRepository.effectiveSkillLevel(character.getSkills(), skill.id());
             fillText(form, appearance, fields.level(), level);
             fillText(form, appearance, fields.base(), character.stat(skill.stat()) + level);
         }
-        fillText(form, appearance, "Район_1", "Родной район");
-        fillText(form, appearance, "Дисциплина_1", "Наука");
-        fillText(form, appearance, "Язык_1_1", "Уличный сленг");
-        fillText(form, appearance, "Инструмент_1", "Основной инструмент");
+
+        List<SkillRepository.SkillEntry> overflow = new ArrayList<>();
+        // Row 1 of Language has static "Уличный слэнг" artwork, so only custom entries use the editable rows.
+        fillSlots(form, formFont, character, LANGUAGE_SLOTS, LANGUAGE_SLOTS.size(),
+                specializations.getOrDefault("language", List.of()), overflow);
+        // Only Local Expert has an editable default subskill ("Твой дом"), placed directly after custom rows.
+        SkillDefinition localExpert = baseSkills.get("local_expert");
+        int localPlaced = fillSlots(form, formFont, character, LOCAL_EXPERT_SLOTS, LOCAL_EXPERT_SLOTS.size() - 1,
+                specializations.getOrDefault("local_expert", List.of()), overflow);
+        fillSubskillSlot(form, appearance, character, LOCAL_EXPERT_SLOTS.get(localPlaced),
+                "Твой дом", localExpert.stat(),
+                SkillRepository.effectiveSkillLevel(character.getSkills(), "local_expert"));
+        fillSlots(form, formFont, character, SCIENCE_SLOTS, SCIENCE_SLOTS.size(),
+                specializations.getOrDefault("science", List.of()), overflow);
+        overflow.addAll(specializations.getOrDefault("martial_arts", List.of()));
+        fillSlots(form, formFont, character, PLAY_INSTRUMENT_SLOTS, PLAY_INSTRUMENT_SLOTS.size(),
+                specializations.getOrDefault("play_instrument", List.of()), overflow);
+        return overflow;
+    }
+
+    private static int martialArtsLevel(CharacterData character, List<SkillRepository.SkillEntry> subs) {
+        return subs.stream()
+                .mapToInt(SkillRepository.SkillEntry::level)
+                .min()
+                .orElseGet(() -> character.skill("martial_arts"));
+    }
+
+    private static int fillSlots(
+            PDAcroForm form,
+            FormFont formFont,
+            CharacterData character,
+            List<SubskillSlot> slots,
+            int maxPlaced,
+            List<SkillRepository.SkillEntry> subs,
+            List<SkillRepository.SkillEntry> overflow
+    ) throws IOException {
+        int placed = 0;
+        for (SkillRepository.SkillEntry entry : subs) {
+            SkillDefinition skill = entry.definition();
+            String label = specializationLabel(skill);
+            // AcroForm uses LiberationSans only; route unsupported glyphs (e.g. CJK, emoji) to the fallback page.
+            if (placed < maxPlaced && canEncodeText(formFont.font(), pdfText(label))) {
+                fillSubskillSlot(form, formFont.appearance(), character, slots.get(placed++),
+                        label, skill.stat(), entry.level());
+            } else {
+                overflow.add(entry);
+            }
+        }
+        return placed;
+    }
+
+    private static void fillSubskillSlot(
+            PDAcroForm form,
+            String appearance,
+            CharacterData character,
+            SubskillSlot slot,
+            String label,
+            String stat,
+            int level
+    ) throws IOException {
+        fillText(form, appearance, slot.nameField(), label);
+        fillText(form, appearance, slot.levelField(), level);
+        fillText(form, appearance, slot.baseField(), character.stat(stat) + level);
+    }
+
+    private static String specializationLabel(SkillDefinition skill) {
+        String id = skill.id();
+        return id.substring(id.indexOf(':') + 1).strip();
+    }
+
+    private static boolean canEncodeText(PDType0Font font, String text) {
+        for (int offset = 0; offset < text.length(); ) {
+            int codePoint = text.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (!PdfFontChain.canEncode(font, new String(Character.toChars(codePoint)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static PdfFontChain appendSpecializations(
+            PDDocument document, CharacterData character, List<SkillRepository.SkillEntry> extra, ResourceBundle messages
+    ) throws IOException {
+        if (extra.isEmpty()) {
+            return null;
+        }
+        try (InputStream input = PDType0Font.class.getResourceAsStream(FONT_RESOURCE)) {
+            if (input == null) {
+                throw new IOException("PDF font is unavailable");
+            }
+            PDType0Font primaryFont = PDType0Font.load(document, input);
+            PdfFontChain fontChain = new PdfFontChain(document, primaryFont);
+            try {
+                List<List<FontRun>> lines = new ArrayList<>();
+                for (SkillRepository.SkillEntry entry : extra) {
+                    SkillDefinition skill = entry.definition();
+                    int level = entry.level();
+                    String text = singleLinePdfText(
+                            skill.name() + " — " + messages.getString("skills.specialization.pdf.level") + " "
+                                    + level + ", " + messages.getString("skills.specialization.pdf.base") + " "
+                                    + (character.stat(skill.stat()) + level)
+                    );
+                    lines.addAll(fontChain.wrap(text, 10, 490));
+                }
+                List<FontRun> titleRuns = fontChain.toRuns(
+                        singleLinePdfText(messages.getString("skills.specialization.pdf.title"))
+                );
+                for (int start = 0; start < lines.size(); start += 44) {
+                    PDPage page = new PDPage(PDRectangle.A4);
+                    document.addPage(page);
+                    try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                        content.beginText();
+                        content.newLineAtOffset(50, 790);
+                        writeRuns(content, titleRuns, 12);
+                        for (int i = start; i < Math.min(start + 44, lines.size()); i++) {
+                            content.newLineAtOffset(0, -16);
+                            writeRuns(content, lines.get(i), 10);
+                        }
+                        content.endText();
+                    }
+                }
+                return fontChain;
+            } catch (IOException | RuntimeException e) {
+                fontChain.close();
+                throw e;
+            }
+        }
+    }
+
+    private static void writeRuns(PDPageContentStream content, List<FontRun> runs, float fontSize) throws IOException {
+        for (FontRun run : runs) {
+            content.setFont(run.font(), fontSize);
+            content.showText(run.text());
+        }
+    }
+
+    private record FontRun(PDType0Font font, String text) {
+    }
+
+    private static final class PdfFontChain implements AutoCloseable {
+        private static final List<String> FALLBACK_FONT_PATHS = List.of(
+                // Windows CJK fonts
+                "C:\\Windows\\Fonts\\meiryo.ttc",
+                "C:\\Windows\\Fonts\\YuGothR.ttc",
+                "C:\\Windows\\Fonts\\msgothic.ttc",
+                "C:\\Windows\\Fonts\\msyh.ttc",
+                "C:\\Windows\\Fonts\\simsun.ttc",
+                "C:\\Windows\\Fonts\\malgun.ttf",
+                "C:\\Windows\\Fonts\\mingliub.ttc",
+                "C:\\Windows\\Fonts\\NotoSansJP-VF.ttf",
+                // macOS CJK fonts
+                "/System/Library/Fonts/PingFang.ttc",
+                "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+                "/System/Library/Fonts/STHeiti Light.ttc",
+                "/Library/Fonts/Arial Unicode.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+                // Linux CJK fonts
+                "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+                "/usr/share/fonts/opentype/noto/NotoSansCJKjp-Regular.otf",
+                "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+        );
+
+        private final PDDocument document;
+        private final PDType0Font primary;
+        private final List<PDType0Font> fallbacks = new ArrayList<>();
+        private final List<Closeable> resources = new ArrayList<>();
+        private int nextFallbackIndex;
+
+        private PdfFontChain(PDDocument document, PDType0Font primary) {
+            this.document = document;
+            this.primary = primary;
+        }
+
+        private List<List<FontRun>> wrap(String text, float fontSize, float maxWidth) throws IOException {
+            List<List<FontRun>> lines = new ArrayList<>();
+            List<FontRun> current = new ArrayList<>();
+            float width = 0;
+            for (int offset = 0; offset < text.length();) {
+                int codePoint = text.codePointAt(offset);
+                offset += Character.charCount(codePoint);
+                ResolvedGlyph glyph = resolve(codePoint);
+                float glyphWidth = glyph.font().getStringWidth(glyph.text()) * fontSize / 1000f;
+                if (!current.isEmpty() && width + glyphWidth > maxWidth) {
+                    lines.add(mergeRuns(current));
+                    current.clear();
+                    width = 0;
+                }
+                current.add(new FontRun(glyph.font(), glyph.text()));
+                width += glyphWidth;
+            }
+            lines.add(mergeRuns(current));
+            return lines;
+        }
+
+        private List<FontRun> toRuns(String text) {
+            List<FontRun> raw = new ArrayList<>();
+            for (int offset = 0; offset < text.length();) {
+                int codePoint = text.codePointAt(offset);
+                offset += Character.charCount(codePoint);
+                ResolvedGlyph glyph = resolve(codePoint);
+                raw.add(new FontRun(glyph.font(), glyph.text()));
+            }
+            return mergeRuns(raw);
+        }
+
+        private static List<FontRun> mergeRuns(List<FontRun> raw) {
+            List<FontRun> merged = new ArrayList<>();
+            for (FontRun run : raw) {
+                if (!merged.isEmpty() && merged.getLast().font() == run.font()) {
+                    FontRun previous = merged.removeLast();
+                    merged.add(new FontRun(run.font(), previous.text() + run.text()));
+                } else {
+                    merged.add(run);
+                }
+            }
+            return merged;
+        }
+
+        private ResolvedGlyph resolve(int codePoint) {
+            String ch = new String(Character.toChars(codePoint));
+            if (canEncode(primary, ch)) {
+                return new ResolvedGlyph(primary, ch);
+            }
+            for (PDType0Font fallback : fallbacks) {
+                if (canEncode(fallback, ch)) {
+                    return new ResolvedGlyph(fallback, ch);
+                }
+            }
+            while (nextFallbackIndex < FALLBACK_FONT_PATHS.size()) {
+                PDType0Font loaded = loadNextFallback();
+                if (loaded != null && canEncode(loaded, ch)) {
+                    return new ResolvedGlyph(loaded, ch);
+                }
+            }
+            return new ResolvedGlyph(primary, "?");
+        }
+
+        private static boolean canEncode(PDType0Font font, String ch) {
+            try {
+                return font.getStringWidth(ch) >= 0;
+            } catch (IOException | IllegalArgumentException ignored) {
+                return false;
+            }
+        }
+
+        private PDType0Font loadNextFallback() {
+            String candidate = FALLBACK_FONT_PATHS.get(nextFallbackIndex++);
+            Path path = Path.of(candidate);
+            if (!Files.isRegularFile(path)) {
+                return null;
+            }
+            try {
+                PDType0Font loaded;
+                if (candidate.toLowerCase(Locale.ROOT).endsWith(".ttc")) {
+                    TrueTypeCollection ttc = new TrueTypeCollection(path.toFile());
+                    List<PDType0Font> first = new ArrayList<>(1);
+                    try {
+                        ttc.processAllFonts(ttf -> {
+                            if (first.isEmpty() && isSubsettableTrueType(ttf)) {
+                                first.add(PDType0Font.load(document, ttf, true));
+                            }
+                        });
+                        if (first.isEmpty()) {
+                            ttc.close();
+                            return null;
+                        }
+                        resources.add(ttc);
+                        loaded = first.getFirst();
+                    } catch (IOException | RuntimeException e) {
+                        ttc.close();
+                        throw e;
+                    }
+                } else {
+                    TrueTypeFont ttf = null;
+                    try (RandomAccessReadBufferedFile reader = new RandomAccessReadBufferedFile(path.toFile())) {
+                        ttf = new TTFParser().parse(reader);
+                        if (!isSubsettableTrueType(ttf)) {
+                            ttf.close();
+                            return null;
+                        }
+                        loaded = PDType0Font.load(document, ttf, true);
+                        resources.add(ttf);
+                    } catch (IOException | RuntimeException e) {
+                        if (ttf != null) {
+                            ttf.close();
+                        }
+                        throw e;
+                    }
+                }
+                fallbacks.add(loaded);
+                return loaded;
+            } catch (IOException | RuntimeException ignored) {
+                // Skip unreadable or unsupported OS font files and continue searching fallbacks.
+                return null;
+            }
+        }
+
+        // CIDFontType2Embedder requires glyf/loca outlines and embedding/subsetting permission in OS/2 fsType.
+        private static boolean isSubsettableTrueType(TrueTypeFont ttf) throws IOException {
+            if (ttf instanceof OpenTypeFont otf && otf.isPostScript()) {
+                return false;
+            }
+            Map<String, TTFTable> tables = ttf.getTableMap();
+            if (!tables.containsKey("glyf") || !tables.containsKey("loca")) {
+                return false;
+            }
+            OS2WindowsMetricsTable os2 = ttf.getOS2Windows();
+            if (os2 == null) {
+                return false;
+            }
+            int fsType = os2.getFsType();
+            return (fsType & 0x000F) != 0x0002 && (fsType & 0x0300) == 0;
+        }
+
+        @Override
+        public void close() throws IOException {
+            IOException firstError = null;
+            for (Closeable resource : resources) {
+                try {
+                    resource.close();
+                } catch (IOException e) {
+                    if (firstError == null) {
+                        firstError = e;
+                    }
+                }
+            }
+            if (firstError != null) {
+                throw firstError;
+            }
+        }
+
+        private record ResolvedGlyph(PDType0Font font, String text) {
+        }
     }
 
     private static void fillInventory(PDAcroForm form, String appearance, CharacterData character) throws IOException {
@@ -138,7 +516,7 @@ public final class PdfExportService {
                 .toList();
 
         fillText(form, appearance, "Боеприпасы", ammunition.stream()
-                .map(item -> item.getName() + quantity(item))
+                .map(item -> Objects.requireNonNullElse(item.getName(), "") + quantity(item))
                 .toList());
         for (int index = 0; index < Math.min(18, equipment.size()); index++) {
             OwnedItem item = equipment.get(index);
@@ -286,7 +664,15 @@ public final class PdfExportService {
         return SkillRepository.all().stream()
                 .filter(skill -> skill.name().equals(weapon.getSkill()))
                 .findFirst()
-                .map(skill -> Integer.toString(character.stat(skill.stat()) + character.skill(skill.id())))
+                .map(skill -> {
+                    int level = skill.id().equals("martial_arts")
+                            ? martialArtsLevel(character, SkillRepository.forCharacter(character.getSkills()).stream()
+                                    .filter(entry -> "martial_arts".equals(SkillRepository.parentIdOf(entry.definition()))
+                                            && SkillRepository.isSpecialization(entry.definition()))
+                                    .toList())
+                            : SkillRepository.effectiveSkillLevel(character.getSkills(), skill.id());
+                    return Integer.toString(character.stat(skill.stat()) + level);
+                })
                 .orElse("");
     }
 
@@ -363,15 +749,28 @@ public final class PdfExportService {
         return result.toString();
     }
 
+    private static String singleLinePdfText(String value) {
+        return pdfText(value).replace('\n', ' ');
+    }
+
     private static String pdfText(String value) {
-        return value == null ? "" : value
+        if (value == null) {
+            return "";
+        }
+        String normalized = value
                 .replace('\u2010', '-')
                 .replace('\u2011', '-')
                 .replace('\u2012', '-')
                 .replace('\u2013', '-')
                 .replace('\u2014', '-')
                 .replace("\r\n", "\n")
-                .replace('\r', '\n');
+                .replace('\r', '\n')
+                .replace('\t', ' ');
+        var result = new StringBuilder(normalized.length());
+        normalized.codePoints()
+                .filter(codePoint -> codePoint == '\n' || !Character.isISOControl(codePoint))
+                .forEach(result::appendCodePoint);
+        return result.toString();
     }
 
     private static Map<String, PdfSkillFields> skillFields() {
@@ -495,8 +894,13 @@ public final class PdfExportService {
     }
 
     public Path export(CharacterData character, Path destination) throws IOException {
+        return export(character, destination, ResourceBundle.getBundle("io.github.spechurkin.red_companion.messages"));
+    }
+
+    public Path export(CharacterData character, Path destination, ResourceBundle messages) throws IOException {
         Objects.requireNonNull(character, "character");
         Objects.requireNonNull(destination, "destination");
+        Objects.requireNonNull(messages, "messages");
         Path parent = destination.toAbsolutePath().getParent();
         if (parent != null) {
             Files.createDirectories(parent);
@@ -515,22 +919,30 @@ public final class PdfExportService {
             if (form == null) {
                 throw new IOException("PDF-шаблон не содержит заполняемую форму.");
             }
-            String appearance = installUnicodeFont(document, form);
+            FormFont formFont = installUnicodeFont(document, form);
+            String appearance = formFont.appearance();
             form.setNeedAppearances(false);
 
             fillIdentity(form, appearance, character);
             fillStats(form, appearance, character);
-            fillSkills(form, appearance, character);
+            List<SkillRepository.SkillEntry> overflowSpecializations = fillSkills(form, formFont, character);
             fillInventory(form, appearance, character);
             fillWeapons(form, appearance, character);
             fillCyberware(form, appearance, character);
             embedAvatar(document, form, character.getAvatarImage());
-
-            try (var output = Files.newOutputStream(destination)) {
+            // Keep fallback font streams open until save() finishes subsetting embedded fonts.
+            try (PdfFontChain fontChain = appendSpecializations(document, character, overflowSpecializations, messages);
+                 var output = Files.newOutputStream(destination)) {
                 document.save(output);
             }
         }
         return destination;
+    }
+
+    private record FormFont(PDType0Font font, String appearance) {
+    }
+
+    private record SubskillSlot(String nameField, String levelField, String baseField) {
     }
 
     private record PdfSkillFields(String level, String base) {

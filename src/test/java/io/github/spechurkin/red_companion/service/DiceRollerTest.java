@@ -40,6 +40,8 @@ class DiceRollerTest {
         assertEquals(java.util.List.of(2, 4), DiceRoller.d6Counts("2d6/4d6"));
         assertEquals(java.util.List.of(5, 8), DiceRoller.d6Counts("5D6 / 8д6 / 5d6"));
         assertEquals(java.util.List.of(), DiceRoller.d6Counts("—"));
+        assertEquals(java.util.List.of(3), DiceRoller.d6Counts("999999999999999999999d6 / 3d6"));
+        assertEquals(java.util.List.of(3), DiceRoller.d6Counts("000000000000000000003d6"));
     }
 
     @Test

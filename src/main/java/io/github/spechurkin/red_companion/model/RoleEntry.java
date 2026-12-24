@@ -1,5 +1,7 @@
 package io.github.spechurkin.red_companion.model;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.io.Serializable;
 
@@ -29,6 +31,18 @@ public final class RoleEntry implements Serializable {
 
     public void setRank(int rank) {
         this.rank = Math.max(1, Math.min(10, rank));
+    }
+
+    @Serial
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        role = switch (role == null ? "" : role) {
+            case "Рокер" -> "Рокербой";
+            case "Правоохранитель" -> "Законник";
+            case "Корпорат" -> "Менеджер";
+            case "" -> "Соло";
+            default -> role;
+        };
     }
 
     @Override

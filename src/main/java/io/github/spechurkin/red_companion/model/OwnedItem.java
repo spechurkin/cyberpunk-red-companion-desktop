@@ -2,6 +2,8 @@ package io.github.spechurkin.red_companion.model;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.io.IOException;
+import java.io.ObjectInputStream;
 
 public final class OwnedItem implements Serializable {
     @Serial
@@ -91,5 +93,13 @@ public final class OwnedItem implements Serializable {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    @Serial
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if ("chrome-marking-scent".equals(catalogId) && "Снаряжение".equals(category)) {
+            category = "Боеприпасы";
+        }
     }
 }

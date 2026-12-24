@@ -41,9 +41,16 @@ public final class DiceRoller {
         var counts = new LinkedHashSet<Integer>();
         var matcher = D6_EXPRESSION.matcher(expression);
         while (matcher.find()) {
-            int count = Integer.parseInt(matcher.group(1));
-            if (count >= 1 && count <= MAX_DICE) {
-                counts.add(count);
+            String digits = matcher.group(1);
+            int first = 0;
+            while (first < digits.length() && digits.charAt(first) == '0') {
+                first++;
+            }
+            if (first < digits.length() && digits.length() - first <= 2) {
+                int count = Integer.parseInt(digits, first, digits.length(), 10);
+                if (count <= MAX_DICE) {
+                    counts.add(count);
+                }
             }
         }
         return List.copyOf(counts);
