@@ -1,0 +1,54 @@
+/* 1. Светлая: off-white canvas, stark black ink, brick-red #cc3c28 accents. */
+.root {
+    -cpr-bg: #f4f4f4;
+    -cpr-bg-bar: #ffffff;
+    -cpr-rail: #ececec;
+    -cpr-surface: #ffffff;
+    -cpr-surface-elev: #f7f7f7;
+    -cpr-surface-input: #ffffff;
+    -cpr-row-even: #ffffff;
+    -cpr-row-odd: #f4eded;
+    -cpr-row-hover: #fae0dc;
+    -cpr-row-selected: #ffd2cd;
+    -cpr-table-hdr-bg: #141416;
+    -cpr-table-hdr-fg: #ffffff;
+    -cpr-table-hdr-rule: #e04a34;
+
+    -cpr-text: #141416;
+    -cpr-text-secondary: #3f3d3c;
+    -cpr-text-muted: #55555a;
+    -cpr-text-prompt: #68686f;
+
+    -cpr-accent: #cc3c28;
+    -cpr-accent-btn: #cc3c28;
+    -cpr-accent-hover: #a52e1e;
+    -cpr-accent-pressed: #862417;
+    -cpr-accent-text: #b42f1e;
+    -cpr-accent-soft: #fde8e5;
+    -cpr-on-accent: #ffffff;
+
+    -cpr-border: #bdbdbd;
+    -cpr-border-control: #76767c;
+    -cpr-border-subtle: #d6d6d6;
+    -cpr-divider: #cfcfcf;
+
+    -cpr-good: #146c43;
+    -cpr-warning: #7a4f00;
+    -cpr-danger: #b42f1e;
+    -cpr-danger-border: #b42f1e;
+    -cpr-danger-hover-bg: #fde8e5;
+
+    -cpr-control-bg: #ffffff;
+    -cpr-control-hover: #f3e4e2;
+    -cpr-track: #dfdfdf;
+}
+
+.dice-overlay-card {
+    -fx-effect: dropshadow(gaussian, rgba(20, 20, 22, 0.26), 22, 0.12, 0, 8);
+}
+
+.die-result-badge {
+    -fx-background-color: #141416;
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #cc3c28;
+}

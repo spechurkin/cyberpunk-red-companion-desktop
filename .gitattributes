@@ -1,0 +1,14 @@
+* text=auto eol=lf
+
+*.png binary
+*.bmp binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.pdf binary
+*.dat binary
+*.zip binary
+*.dmg binary
+*.deb binary
+*.exe binary
+*.msi binary
